@@ -1,0 +1,357 @@
+import { FormEvent, memo, useCallback, useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  BadgeCheck,
+  Car,
+  ChevronRight,
+  Handshake,
+  MessageCircle,
+  MonitorSmartphone,
+  MousePointerClick,
+  Search,
+  Store,
+  Wallet,
+} from 'lucide-react';
+import { ItemCard } from '../components/ItemCard';
+import { buildWhatsAppUrl } from '../data/seed';
+import { t } from '../i18n';
+import { Language, ListingItem, PartnerShop, RouteView } from '../types';
+
+interface HomePageProps {
+  items: ListingItem[];
+  shops: PartnerShop[];
+  savedIds: string[];
+  onToggleSave: (id: string) => void;
+  navigate: (next: RouteView) => void;
+  lang: Language;
+}
+
+const POPULAR_QUERIES = ['car', 'iphone', 'laptop under 20000', 'bike'];
+
+export const HomePage = memo(function HomePage({
+  items,
+  shops,
+  savedIds,
+  onToggleSave,
+  navigate,
+  lang,
+}: HomePageProps) {
+  const [query, setQuery] = useState('');
+  const dict = t(lang);
+
+  const { elecCount, vehCount, freshItems } = useMemo(() => {
+    let e = 0;
+    let v = 0;
+    for (let i = 0; i < items.length; i++) {
+      if (!items[i].sold) {
+        if (items[i].market === 'electronics') e++;
+        else if (items[i].market === 'vehicles') v++;
+      }
+    }
+    return { elecCount: e, vehCount: v, freshItems: items.slice(0, 4) };
+  }, [items]);
+
+  const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
+
+  const handleOpenItem = useCallback(
+    (id: string) => navigate({ page: 'item', id }),
+    [navigate]
+  );
+
+  const handleSearch = (e: FormEvent) => {
+    e.preventDefault();
+    navigate({ page: 'search', q: query.trim() });
+  };
+
+  return (
+    <main className="flex-1">
+      {/* Hero Section with Layered Speed-Line Motif */}
+      <section className="relative overflow-hidden bg-brand-navy dark:bg-dark-surface text-pure-white py-5 sm:py-7 md:py-9">
+        <div
+          aria-hidden="true"
+          className="absolute -right-12 top-4 w-52 sm:w-64 h-2 bg-brand-orange/30 -skew-x-12 pointer-events-none"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute -right-6 top-10 w-36 sm:w-48 h-1.5 bg-brand-orange/50 -skew-x-12 pointer-events-none"
+        />
+
+        <div className="nr-container nr-safe-x relative z-10 flex flex-col gap-3.5 sm:gap-4">
+          <div className="max-w-2xl flex flex-col gap-2">
+            <span className="inline-flex items-center self-start px-3 py-1 rounded-full bg-brand-orange text-on-brand-orange text-[12px] sm:text-[13px] font-semibold">
+              {dict.heroTagline}
+            </span>
+            <h1 className="font-headline nr-hero-title font-extrabold text-pure-white text-balance">
+              {dict.heroTitle}
+            </h1>
+            <p className="text-[14px] sm:text-[16px] leading-[22px] sm:leading-[24px] text-light-blue max-w-xl">
+              {dict.heroSub}
+            </p>
+          </div>
+
+          {/* Big Smart Search Box */}
+          <form onSubmit={handleSearch} className="w-full max-w-2xl flex flex-col sm:flex-row gap-2">
+            <label htmlFor="hero-search-input" className="sr-only">
+              Search items
+            </label>
+            <div className="relative flex-1 flex items-center min-w-0">
+              <Search
+                className="w-5 h-5 sm:w-[22px] sm:h-[22px] absolute left-3.5 sm:left-4 text-light-on-surface-variant pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                id="hero-search-input"
+                type="search"
+                enterKeyHint="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={dict.searchPlaceholder}
+                className="w-full min-h-[48px] sm:min-h-[52px] pl-11 sm:pl-12 pr-3.5 sm:pr-4 rounded-[10px] bg-pure-white text-dark-navy placeholder:text-light-on-surface-variant border-0 text-[16px] focus:outline-none focus:ring-2 focus:ring-brand-orange"
+              />
+            </div>
+            <button
+              type="submit"
+              className="min-h-[48px] sm:min-h-[52px] px-5 sm:px-6 rounded-[10px] bg-brand-orange text-on-brand-orange text-[15px] font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-95 nr-btn-press cursor-pointer shrink-0"
+            >
+              <span>{dict.searchBtn}</span>
+              <ArrowRight className="w-5 h-5" />
+            </button>
+          </form>
+
+          {/* Quick Search Chips */}
+          <div className="flex items-center gap-2 overflow-x-auto nr-no-scrollbar sm:flex-wrap pb-0.5">
+            <span className="text-[12px] font-semibold text-light-blue shrink-0">
+              {dict.popularLabel}
+            </span>
+            {POPULAR_QUERIES.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => navigate({ page: 'search', q: chip })}
+                className="min-h-[38px] sm:min-h-10 px-3.5 sm:px-4 rounded-full bg-dark-navy/60 border border-light-blue/30 text-pure-white text-[13px] font-semibold inline-flex items-center hover:bg-brand-orange hover:text-on-brand-orange hover:border-brand-orange nr-btn-press cursor-pointer whitespace-nowrap shrink-0"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+
+          {/* Three Trust Points */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 pt-1">
+            <div className="flex items-center gap-2.5 sm:gap-3 p-3 rounded-[12px] bg-dark-navy/50 border border-light-blue/20 min-w-0">
+              <Store className="w-5 h-5 sm:w-6 sm:h-6 text-brand-orange shrink-0" />
+              <span className="text-[13px] font-semibold text-pure-white min-w-0 break-words">
+                {dict.trust1}
+              </span>
+            </div>
+            <div className="flex items-center gap-2.5 sm:gap-3 p-3 rounded-[12px] bg-dark-navy/50 border border-light-blue/20 min-w-0">
+              <BadgeCheck className="w-5 h-5 sm:w-6 sm:h-6 text-brand-orange shrink-0" />
+              <span className="text-[13px] font-semibold text-pure-white min-w-0 break-words">
+                {dict.trust2}
+              </span>
+            </div>
+            <div className="flex items-center gap-2.5 sm:gap-3 p-3 rounded-[12px] bg-dark-navy/50 border border-light-blue/20 min-w-0">
+              <Handshake className="w-5 h-5 sm:w-6 sm:h-6 text-brand-orange shrink-0" />
+              <span className="text-[13px] font-semibold text-pure-white min-w-0 break-words">
+                {dict.trust3}
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Two Large Market Cards */}
+      <section className="nr-container nr-safe-x py-6 sm:py-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
+          <button
+            type="button"
+            onClick={() => navigate({ page: 'market', market: 'electronics' })}
+            className="group relative overflow-hidden rounded-[16px] bg-brand-navy text-pure-white p-5 sm:p-6 shadow-sm nr-card-interactive flex items-center justify-between gap-3 sm:gap-4 text-left cursor-pointer min-w-0"
+          >
+            <div className="flex flex-col gap-1.5 sm:gap-2 min-w-0">
+              <span className="inline-flex self-start px-2.5 py-0.5 sm:py-1 rounded-full bg-light-blue text-dark-navy text-[12px] font-semibold tabular-nums">
+                {elecCount} {dict.items}
+              </span>
+              <h2 className="font-headline nr-section-title font-bold text-pure-white break-words">
+                {dict.marketElecTitle}
+              </h2>
+              <p className="text-[13px] sm:text-[14px] leading-[20px] text-light-blue break-words">
+                {dict.marketElecSub}
+              </p>
+              <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand-orange pt-1">
+                <span>{dict.exploreMarket}</span>
+                <ArrowRight className="w-[18px] h-[18px] transition-transform duration-150 group-hover:translate-x-0.5" />
+              </span>
+            </div>
+            <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-[14px] sm:rounded-[20px] bg-pure-white/15 flex items-center justify-center shrink-0">
+              <MonitorSmartphone className="w-7 h-7 sm:w-9 sm:h-9 text-pure-white" />
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate({ page: 'market', market: 'vehicles' })}
+            className="group relative overflow-hidden rounded-[16px] bg-brand-orange text-on-brand-orange p-5 sm:p-6 shadow-sm nr-card-interactive flex items-center justify-between gap-3 sm:gap-4 text-left cursor-pointer min-w-0"
+          >
+            <div className="flex flex-col gap-1.5 sm:gap-2 min-w-0">
+              <span className="inline-flex self-start px-2.5 py-0.5 sm:py-1 rounded-full bg-dark-navy text-pure-white text-[12px] font-semibold tabular-nums">
+                {vehCount} {dict.items}
+              </span>
+              <h2 className="font-headline nr-section-title font-bold text-dark-navy break-words">
+                {dict.marketVehTitle}
+              </h2>
+              <p className="text-[13px] sm:text-[14px] leading-[20px] text-dark-navy/90 break-words">
+                {dict.marketVehSub}
+              </p>
+              <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-dark-navy pt-1">
+                <span>{dict.exploreVehicles}</span>
+                <ArrowRight className="w-[18px] h-[18px] transition-transform duration-150 group-hover:translate-x-0.5" />
+              </span>
+            </div>
+            <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-[14px] sm:rounded-[20px] bg-dark-navy/15 flex items-center justify-center shrink-0">
+              <Car className="w-7 h-7 sm:w-9 sm:h-9 text-dark-navy" />
+            </div>
+          </button>
+        </div>
+      </section>
+
+      {/* Fresh Arrivals */}
+      <section className="nr-container nr-safe-x pb-6 sm:pb-8">
+        <div className="flex items-center justify-between gap-3 mb-3.5 sm:mb-4">
+          <h2 className="font-headline nr-section-title font-bold text-light-on-surface dark:text-dark-on-surface min-w-0 break-words">
+            {dict.freshTitle}
+          </h2>
+          <button
+            type="button"
+            onClick={() => navigate({ page: 'search' })}
+            className="min-h-[36px] text-[13px] font-semibold text-light-primary dark:text-dark-primary inline-flex items-center gap-0.5 hover:underline cursor-pointer whitespace-nowrap shrink-0 nr-btn-press"
+          >
+            <span>{dict.viewAll}</span>
+            <ChevronRight className="w-[18px] h-[18px]" />
+          </button>
+        </div>
+        <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 items-stretch">
+          {freshItems.map((item, idx) => (
+            <ItemCard
+              key={item.id}
+              item={item}
+              isSaved={savedSet.has(item.id)}
+              onToggleSave={onToggleSave}
+              onOpenItem={handleOpenItem}
+              lang={lang}
+              priority={idx < 2}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* 3-Step How It Works */}
+      <section className="nr-cv-auto bg-light-surface-container dark:bg-dark-surface-container-low py-6 sm:py-8 border-y border-light-outline-variant dark:border-dark-outline-variant">
+        <div className="nr-container nr-safe-x">
+          <h2 className="font-headline nr-section-title font-bold text-light-on-surface dark:text-dark-on-surface mb-4">
+            {dict.howTitle}
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4">
+            <div className="rounded-[16px] bg-light-surface dark:bg-dark-surface p-5 sm:p-6 border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2 min-w-0">
+              <div className="w-11 h-11 rounded-full bg-brand-navy text-pure-white inline-flex items-center justify-center shrink-0">
+                <MousePointerClick className="w-[22px] h-[22px]" />
+              </div>
+              <h3 className="font-headline text-[17px] sm:text-[18px] leading-[24px] font-bold text-light-on-surface dark:text-dark-on-surface">
+                {dict.step1Title}
+              </h3>
+              <p className="text-[14px] leading-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                {dict.step1Desc}
+              </p>
+            </div>
+
+            <div className="rounded-[16px] bg-light-surface dark:bg-dark-surface p-5 sm:p-6 border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2 min-w-0">
+              <div className="w-11 h-11 rounded-full bg-whatsapp text-on-whatsapp inline-flex items-center justify-center shrink-0">
+                <MessageCircle className="w-[22px] h-[22px]" />
+              </div>
+              <h3 className="font-headline text-[17px] sm:text-[18px] leading-[24px] font-bold text-light-on-surface dark:text-dark-on-surface">
+                {dict.step2Title}
+              </h3>
+              <p className="text-[14px] leading-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                {dict.step2Desc}
+              </p>
+            </div>
+
+            <div className="rounded-[16px] bg-light-surface dark:bg-dark-surface p-5 sm:p-6 border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2 min-w-0">
+              <div className="w-11 h-11 rounded-full bg-brand-orange text-on-brand-orange inline-flex items-center justify-center shrink-0">
+                <Wallet className="w-[22px] h-[22px]" />
+              </div>
+              <h3 className="font-headline text-[17px] sm:text-[18px] leading-[24px] font-bold text-light-on-surface dark:text-dark-on-surface">
+                {dict.step3Title}
+              </h3>
+              <p className="text-[14px] leading-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                {dict.step3Desc}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Partner Shops Row */}
+      <section className="nr-cv-auto nr-container nr-safe-x py-6 sm:py-8">
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <h2 className="font-headline nr-section-title font-bold text-light-on-surface dark:text-dark-on-surface min-w-0 break-words">
+            {dict.shopsTitle}
+          </h2>
+          <button
+            type="button"
+            onClick={() => navigate({ page: 'shops' })}
+            className="min-h-[36px] text-[13px] font-semibold text-light-primary dark:text-dark-primary inline-flex items-center gap-0.5 hover:underline cursor-pointer whitespace-nowrap shrink-0 nr-btn-press"
+          >
+            <span>{dict.allShops}</span>
+            <ChevronRight className="w-[18px] h-[18px]" />
+          </button>
+        </div>
+        <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+          {shops.map((shop) => (
+            <button
+              key={shop.id}
+              type="button"
+              onClick={() => navigate({ page: 'shops', shopId: shop.id })}
+              className="rounded-[16px] bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-4 nr-card-interactive flex flex-col gap-1.5 text-left cursor-pointer min-w-0 h-full justify-between"
+            >
+              <div className="flex flex-col gap-1.5 w-full min-w-0">
+                <div className="flex items-center justify-between gap-2 w-full min-w-0">
+                  <span className="font-headline text-[15px] sm:text-[16px] font-bold text-light-on-surface dark:text-dark-on-surface truncate">
+                    {shop.name}
+                  </span>
+                  <Store className="w-5 h-5 text-brand-orange shrink-0" />
+                </div>
+                <span className="text-[13px] sm:text-[14px] leading-[19px] text-light-on-surface-variant dark:text-dark-on-surface-variant break-words">
+                  {shop.area}
+                </span>
+              </div>
+              <span className="text-[12px] font-semibold text-light-primary dark:text-dark-primary pt-1 break-words">
+                {shop.sells}
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Want to sell something? WhatsApp Banner */}
+      <section className="nr-cv-auto nr-container nr-safe-x pb-6 sm:pb-8">
+        <div className="rounded-[20px] bg-brand-navy dark:bg-dark-surface-container p-5 sm:p-6 md:p-8 text-pure-white flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-brand-orange/40">
+          <div className="flex flex-col gap-1 max-w-xl min-w-0">
+            <h2 className="font-headline nr-section-title font-bold text-pure-white break-words">
+              {dict.sellTitle}
+            </h2>
+            <p className="text-[14px] leading-[20px] text-light-blue">{dict.sellDesc}</p>
+          </div>
+          <a
+            href={buildWhatsAppUrl('Hi Nagri Resale, I want to sell an item in Nagri.')}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full sm:w-auto min-h-[48px] px-6 py-3 rounded-[10px] bg-whatsapp text-on-whatsapp text-[15px] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-95 nr-btn-press shrink-0"
+          >
+            <MessageCircle className="w-5 h-5 shrink-0" />
+            <span>{dict.sellCta}</span>
+          </a>
+        </div>
+      </section>
+    </main>
+  );
+});

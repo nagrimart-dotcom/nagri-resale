@@ -1,0 +1,6 @@
+{
+  "name": "Nagri Resale",
+  "description": "Trusted second-hand phones, laptops, bikes, scooters, and cars from local partner shops in Nagri, Chhattisgarh.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

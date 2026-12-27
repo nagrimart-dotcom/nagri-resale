@@ -1,0 +1,55 @@
+export type MarketType = 'electronics' | 'vehicles';
+
+export type Language = 'en' | 'hi';
+
+export type RouteView =
+  | { page: 'home' }
+  | { page: 'market'; market: MarketType }
+  | { page: 'search'; q?: string; market?: MarketType | ''; category?: string }
+  | { page: 'item'; id: string }
+  | { page: 'saved' }
+  | { page: 'shops'; shopId?: string }
+  | { page: 'admin' };
+
+export interface PartnerShop {
+  id: string;
+  name: string;
+  area: string;
+  market: MarketType;
+  sells: string;
+}
+
+export interface ElectronicsSpecs {
+  model?: string;
+  storageRam?: string;
+  battery?: string;
+  warranty?: string;
+  boxBill?: string;
+}
+
+export interface VehicleSpecs {
+  km?: string;
+  owners?: string;
+  fuel?: string;
+  rcInsurance?: string;
+}
+
+export interface ListingItem {
+  id: string;
+  market: MarketType;
+  category: string;
+  name: string;
+  brand: string;
+  year: number;
+  price: number;
+  condition: string;
+  shopId: string;
+  shopName: string;
+  checked: boolean;
+  checkedNote?: string;
+  photo: string;
+  sold: boolean;
+  problems?: string;
+  reason?: string;
+  specs?: ElectronicsSpecs & VehicleSpecs;
+}

@@ -1,0 +1,436 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Search &amp; Category Results — Nagri Resale</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="d57b3797ee0c102c===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand-navy': '#0B2D6B',
+        'brand-orange': '#FF8A00',
+        'light-blue': '#E6F0FF',
+        'dark-navy': '#07152E',
+        'light-gray': '#F5F7FA',
+        'pure-white': '#FFFFFF',
+        'whatsapp': '#075E54',
+        'on-whatsapp': '#FFFFFF',
+        'on-brand-orange': '#07152E',
+        'success': '#146C2E',
+        'on-success': '#FFFFFF',
+        'success-container': '#D3F2DA',
+        'on-success-container': '#0B3D1A',
+        'light-primary': '#0B2D6B',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E6F0FF',
+        'light-on-primary-container': '#07152E',
+        'light-secondary': '#914C00',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FF8A00',
+        'light-on-secondary-container': '#07152E',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F7FA',
+        'light-on-background': '#07152E',
+        'light-surface': '#FFFFFF',
+        'light-surface-container-low': '#F5F7FA',
+        'light-surface-container': '#E6F0FF',
+        'light-surface-container-high': '#DAE2FF',
+        'light-on-surface': '#07152E',
+        'light-on-surface-variant': '#444650',
+        'light-outline': '#747781',
+        'light-outline-variant': '#C4C6D2',
+        'dark-primary': '#B1C5FF',
+        'dark-on-primary': '#07152E',
+        'dark-primary-container': '#0B2D6B',
+        'dark-on-primary-container': '#E6F0FF',
+        'dark-secondary': '#FF8A00',
+        'dark-on-secondary': '#07152E',
+        'dark-secondary-container': '#6F3900',
+        'dark-on-secondary-container': '#FFDCC4',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#07152E',
+        'dark-on-background': '#F5F7FA',
+        'dark-surface': '#0D1E3D',
+        'dark-surface-container-low': '#0B1933',
+        'dark-surface-container': '#132952',
+        'dark-surface-container-high': '#1C3666',
+        'dark-on-surface': '#F5F7FA',
+        'dark-on-surface-variant': '#C4C6D2',
+        'dark-outline': '#8E909B',
+        'dark-outline-variant': '#284483',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,700;0,800;1,800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    body { font-family: 'Instrument Sans', 'Noto Sans Devanagari', sans-serif; }
+  </style>
+</head>
+<body class="min-h-screen bg-light-background text-light-on-background dark:bg-dark-background dark:text-dark-on-background">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Top Brand & Utility Bar -->
+    <header class="bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="max-w-6xl mx-auto px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-xs">
+          <button id="theme-toggle" type="button" aria-label="Toggle dark mode" class="w-11 h-11 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant inline-flex items-center justify-center">
+            <span class="material-symbols-outlined text-[20px]" id="theme-icon">dark_mode</span>
+          </button>
+        </div>
+
+        <a href="../home/Home.html" aria-label="Nagri Resale Home" class="flex flex-col items-center shrink-0">
+          <svg viewBox="0 0 210 56" class="h-11 w-auto" role="img" aria-label="Nagri Resale Logo">
+            <path d="M12 18 L48 18 M6 24 L42 24 M18 30 L45 30" stroke="#FF8A00" stroke-width="2.5" stroke-linecap="round"></path>
+            <g fill="currentColor" class="text-brand-navy dark:text-light-blue">
+              <path d="M62 15 h14 l4 -5 h10 l4 5 h4 v7 h-36 z M68 22 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 M88 22 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0"></path>
+              <circle cx="114" cy="20" r="4" fill="none" stroke="currentColor" stroke-width="2"></circle>
+              <circle cx="128" cy="20" r="4" fill="none" stroke="currentColor" stroke-width="2"></circle>
+              <path d="M114 20 L120 13 L126 13 L128 20 M120 13 L118 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+              <rect x="140" y="9" width="10" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="2"></rect>
+              <circle cx="145" cy="21" r="1"></circle>
+            </g>
+            <text x="52" y="48" font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-style="italic" font-size="22" class="fill-brand-navy dark:fill-pure-white">Nagri</text>
+            <text x="115" y="48" font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-style="italic" font-size="22" fill="#FF8A00">Resale</text>
+          </svg>
+        </a>
+
+        <a href="../saved-items/SavedItems.html" aria-label="Saved items" class="min-h-[44px] px-gutter-md rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant inline-flex items-center gap-gutter-xs text-light-on-surface dark:text-dark-on-surface">
+          <span class="material-symbols-outlined text-[20px] text-brand-orange" style="font-variation-settings: &#39;FILL&#39; 1;">favorite</span>
+          <span id="saved-count" class="font-label text-label-md tabular-nums">0</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Sticky Navigation -->
+    <nav aria-label="Primary navigation" class="sticky top-0 z-40 bg-brand-navy dark:bg-dark-surface-container-low text-pure-white border-b border-brand-orange/30 shadow-sm">
+      <div class="max-w-6xl mx-auto px-page-margin flex items-center justify-between sm:justify-start gap-gutter-xs sm:gap-gutter-lg overflow-x-auto">
+        <a href="../home/Home.html" class="min-h-12 px-gutter-md inline-flex items-center gap-gutter-xs border-b-2 border-transparent text-light-blue hover:text-pure-white font-label text-label-md whitespace-nowrap">
+          <span class="material-symbols-outlined text-[18px]">home</span><span>Home</span>
+        </a>
+        <a href="../market/Market.html?market=electronics" class="min-h-12 px-gutter-md inline-flex items-center gap-gutter-xs border-b-2 border-transparent text-light-blue hover:text-pure-white font-label text-label-md whitespace-nowrap">
+          <span class="material-symbols-outlined text-[18px]">devices</span><span>Electronics</span>
+        </a>
+        <a href="../market/Market.html?market=vehicles" class="min-h-12 px-gutter-md inline-flex items-center gap-gutter-xs border-b-2 border-transparent text-light-blue hover:text-pure-white font-label text-label-md whitespace-nowrap">
+          <span class="material-symbols-outlined text-[18px]">two_wheeler</span><span>Vehicles</span>
+        </a>
+        <a href="../shops/Shops.html" class="min-h-12 px-gutter-md inline-flex items-center gap-gutter-xs border-b-2 border-transparent text-light-blue hover:text-pure-white font-label text-label-md whitespace-nowrap">
+          <span class="material-symbols-outlined text-[18px]">storefront</span><span>Shops</span>
+        </a>
+      </div>
+    </nav>
+
+    <main class="flex-1 max-w-6xl w-full mx-auto px-page-margin py-gutter-xl flex flex-col gap-gutter-lg">
+      <!-- Smart Search Header -->
+      <div class="flex flex-col gap-gutter-md">
+        <form id="results-search-form" class="flex flex-col sm:flex-row gap-gutter-sm">
+          <div class="relative flex-1 flex items-center">
+            <span class="material-symbols-outlined absolute left-gutter-lg text-light-on-surface-variant text-[22px]">search</span>
+            <input id="results-search-input" type="search" placeholder="Try &#39;iphone&#39;, &#39;कार&#39;, &#39;gaadi&#39;, or &#39;laptop under 20000&#39;" class="w-full min-h-[50px] pl-12 pr-gutter-lg rounded-DEFAULT bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface text-body-lg focus:ring-2 focus:ring-brand-orange">
+          </div>
+          <button type="submit" class="min-h-[50px] px-gutter-xl rounded-DEFAULT bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg">Search</button>
+        </form>
+
+        <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <h1 id="results-title" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">All Verified Items</h1>
+          <span id="results-count" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">8 items</span>
+        </div>
+
+        <!-- Chip Filters -->
+        <div id="filter-chips" class="flex flex-wrap items-center gap-gutter-sm">
+          <button type="button" data-filter="all" class="min-h-[38px] px-gutter-lg rounded-full font-label text-label-md border border-light-outline-variant dark:border-dark-outline-variant">All</button>
+          <button type="button" data-filter="Phone" class="min-h-[38px] px-gutter-lg rounded-full font-label text-label-md border border-light-outline-variant dark:border-dark-outline-variant">Phones</button>
+          <button type="button" data-filter="Laptop" class="min-h-[38px] px-gutter-lg rounded-full font-label text-label-md border border-light-outline-variant dark:border-dark-outline-variant">Laptops</button>
+          <button type="button" data-filter="TV" class="min-h-[38px] px-gutter-lg rounded-full font-label text-label-md border border-light-outline-variant dark:border-dark-outline-variant">TVs</button>
+          <button type="button" data-filter="Bike" class="min-h-[38px] px-gutter-lg rounded-full font-label text-label-md border border-light-outline-variant dark:border-dark-outline-variant">Bikes</button>
+          <button type="button" data-filter="Scooter" class="min-h-[38px] px-gutter-lg rounded-full font-label text-label-md border border-light-outline-variant dark:border-dark-outline-variant">Scooters</button>
+          <button type="button" data-filter="Car" class="min-h-[38px] px-gutter-lg rounded-full font-label text-label-md border border-light-outline-variant dark:border-dark-outline-variant">Cars</button>
+          <button type="button" data-filter="under20000" class="min-h-[38px] px-gutter-lg rounded-full font-label text-label-md border border-light-outline-variant dark:border-dark-outline-variant">Under ₹20,000</button>
+        </div>
+      </div>
+
+      <!-- Close Match Notice Banner -->
+      <div id="close-match-banner" hidden class="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-brand-orange p-gutter-md flex items-center gap-gutter-sm text-light-on-primary-container dark:text-dark-on-primary-container">
+        <span class="material-symbols-outlined text-brand-orange text-[22px]">info</span>
+        <span class="font-label text-label-md">No exact match, showing close results</span>
+      </div>
+
+      <!-- Results Grid -->
+      <div id="results-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch"></div>
+
+      <!-- Empty State with Ask Nagri Resale WhatsApp Button -->
+      <div id="empty-state" hidden class="rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-section text-center flex flex-col items-center gap-gutter-md max-w-lg mx-auto my-gutter-xl">
+        <div class="w-14 h-14 rounded-full bg-light-surface-container dark:bg-dark-surface-container inline-flex items-center justify-center text-light-primary dark:text-dark-primary">
+          <span class="material-symbols-outlined text-[28px]">search_off</span>
+        </div>
+        <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Not listed in Nagri right now</h2>
+        <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Tell Nagri Resale what you are looking for. We will check with our local partner shops for you.</p>
+        <a id="ask-whatsapp-btn" href="https://wa.me/919876543210?text=Hi%20Nagri%20Resale%2C%20I%20am%20looking%20for%20an%20item." target="_blank" rel="noopener noreferrer" class="min-h-[48px] px-gutter-xl rounded-DEFAULT bg-whatsapp text-on-whatsapp font-label text-label-lg inline-flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-[20px]">chat</span>
+          <span>Ask Nagri Resale</span>
+        </a>
+      </div>
+    </main>
+
+    <footer class="bg-light-surface dark:bg-dark-surface border-t border-light-outline-variant dark:border-dark-outline-variant py-gutter-xl">
+      <div class="max-w-6xl mx-auto px-page-margin flex flex-col sm:flex-row items-center justify-between gap-gutter-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <p class="text-body-md">Nagri Resale — Buy, Sell, Resale • Nagri, Chhattisgarh</p>
+        <div class="flex items-center gap-gutter-lg">
+          <a href="../saved-items/SavedItems.html" class="font-label text-label-md hover:underline">Saved Items</a>
+          <a href="../admin/Admin.html" class="font-label text-label-md hover:underline">Admin</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script data-stitch-original-script="ff2ed1e5422013c5===../../images/vivo_phone.jpg|||54037bf409f019af===../../images/iphone_xr.jpg|||33e75d9a60ed0a30===../../images/dell_laptop.jpg|||e389f5ad771f751e===../../images/samsung_tv.jpg|||fae8d2d2ff399cd4===../../images/bajaj_discover.jpg|||429f25e3894f6388===../../images/hatchback_car.jpg|||4f74b8ede18bde9e===../../images/honda_activa.jpg|||9f9ae37fb33374e6===../../images/hero_cycle.jpg">
+    (function () {
+      var DEFAULT_ITEMS = [
+        { id: 'vivo-4g', market: 'electronics', category: 'Phone', name: 'Vivo Y20 4G Phone', brand: 'Vivo', year: 2022, price: 7500, condition: 'Good', shopName: 'Siddhi Sales', checked: true, photo: 'https://lh3.googleusercontent.com/aida/ALJJyrB3OPoHe5xX-JSf65HPSKCpHxX8Aq_H95ywN6zR7tN44OPCTEOcCk3usymh1-hQCIqlcAlWv3ScA31EmPihZcq7741QeRB3gLwH2HliC-AJ57WjHtmlZLhrl-QQPBy4aMi0jFl8-eeuFluLiUxsw5_lG_iote6uFyX0hZ9LwoMI3amG0f56FpxYdxYN1Q8_Hq7zkwMnbwH7wh_D-ZDLluKAJAXi-VMFMRYHbpKGe_HXbqj7_Q', sold: false },
+        { id: 'iphone-xr', market: 'electronics', category: 'Phone', name: 'Apple iPhone XR', brand: 'Apple', year: 2020, price: 18000, condition: 'Very Good', shopName: 'Siddhi Sales', checked: true, photo: 'https://lh3.googleusercontent.com/aida/ALJJyrCTYeR35yhVrVTA0dJ_XnklhSd_N5sBD_BmnhjOhjqJcsb1uHes9xlRWk82ueEFIfjoqFAfArOngl13I8_gSQKUw5DLJObvo2KeAtJkNZzt2ffHh0WH72RrRfOtZyXOns4QcU2rCDZWFj5muW8fLZrFa5r1EmoNdg8O-0GAv7JkgOiejUdy7VnabgZdZsNDtVvnu0RbzHgcGrFPKRU_gIbHWo-987ApVJA_Zc338HNhPwr98Q', sold: false },
+        { id: 'dell-latitude', market: 'electronics', category: 'Laptop', name: 'Dell Latitude 5400 Laptop', brand: 'Dell', year: 2021, price: 17500, condition: 'Good', shopName: 'Bunty Computers', checked: true, photo: 'https://lh3.googleusercontent.com/aida/ALJJyrC8ia3grj-ENAT1VmP_VgZDcRFh2fmSAuueAK6XV_PsyUXqobSLvlgK3W2rKLaLIRS9yOOssEeixJO3oOtvc6zaC7bldGNr2jklLPKtm5-9vP0VRTXJqX8-L_lEpGNHjvvOi-XF3MfMH6CZGzH5paDMXGKS3kPL0VCUiF_h2gECP4CM2MXdc4uull8BS5rtIvrZJ6M40MByf3jcGEjKhoM1hMM4_gQcwfXz7RlBO-aG84bviM5x', sold: false },
+        { id: 'samsung-tv', market: 'electronics', category: 'TV', name: 'Samsung 32" Smart LED TV', brand: 'Samsung', year: 2022, price: 9800, condition: 'Like New', shopName: 'Siddhi Sales', checked: true, photo: 'https://lh3.googleusercontent.com/aida/ALJJyrDLhAFkr7VprgEG3KziWQVZnqcjIdvv-BKRFtfLBUhXY3B4r8Q_H39s7cjHddTi-z_SmKoBF02GDZFZU7--V-cvrrEo0YgqNJh1HO3EpFD2eur0rvLLeNguHuqQ_PctijcDuNXwaaSP4IiUTVSSL4yG-rpViO_KFFrcrv4bKEGqbeY_zKxJrCfR3xuP9jdMJgWfC6uiehNZaLxe0DSNteb9M6wLfisWlnlmd0F9NwrSJxb0bI8', sold: false },
+        { id: 'bajaj-discover', market: 'vehicles', category: 'Bike', name: 'Bajaj Discover 125', brand: 'Bajaj', year: 2021, price: 48000, condition: 'Good', shopName: 'Nagri Motors', checked: true, photo: 'https://lh3.googleusercontent.com/aida/ALJJyrAxl6vVB8chNtEgsRv09Gq7NA2UmHCoZ3rXuSzzHI4KuHOL26f67XPzo_tNKW2eFjLpbeLuldqlWHpXh5rgU0vrFCA_bBW4v_zV55QR2I2ID2CGbJSvTAfvnAM7RiicPoROFmvPZfZaMSdeu4KPkOES5Y5dSHgXlvcWES5qo5k9i99IscEuEZa6uoHv5u_RzI9xrBuFJQaHTckZE_LJ1XptwVEAYR1hSmhDfJkDEpajr7Disz3wlDGBDQ', sold: false },
+        { id: 'hatchback-swift', market: 'vehicles', category: 'Car', name: 'Maruti Swift VXi Hatchback', brand: 'Maruti Suzuki', year: 2016, price: 210000, condition: 'Good', shopName: 'Nagri Motors', checked: true, photo: 'https://lh3.googleusercontent.com/aida/ALJJyrBHHM-frjI9WPEF7bp59f28bPjonfYCn2PqCpspGZUfJrs4xHUYiKOborwbDCHcXdUQh4Tc_xZEhTwPdX3RygGooqtyN-RuIr--cMZ28pUn_FzOdFcrBYy-f0xHQ_WBa3CGcI0LKhFvVcRwKas7JQwrAJsJjWrqmJO9MUJUnivxSEHdGHsbCk7IzIULtYwfR6xtiCFCM9K2jZS1MrE6k4c5nYa2EcZEc18xUQm1SMSZOuo0VosXe9E', sold: false },
+        { id: 'honda-activa', market: 'vehicles', category: 'Scooter', name: 'Honda Activa 6G', brand: 'Honda', year: 2022, price: 52500, condition: 'Very Good', shopName: 'Chhattisgarh Wheels', checked: true, photo: 'https://lh3.googleusercontent.com/aida/ALJJyrCDYqJnxkofYqMwYtFW3AYC_J8ELKjWnUAZivYUOGwKQGHySDbC70bUuiKunitar_yOpIWARz7zUDD0ZArnYs1W9h8Zc3Cc3nY_fK8RuJMrlMNSbHK9qxZ2OEj0LVTgUUNHAjTDXfmd6Cnoxj_08MEMo8GFj7yulWFPnpb5kxiKrJSx5YmNl8d_YAoCJnoOD1B5OQpI5Mlpn0knA6XlbFuL9XJ5OSu5G2oCuZyise0Dwx4iy3wScw', sold: false },
+        { id: 'hero-cycle', market: 'vehicles', category: 'Cycle', name: 'Hero Ranger DTB Cycle', brand: 'Hero', year: 2023, price: 4200, condition: 'Like New', shopName: 'Chhattisgarh Wheels', checked: true, photo: 'https://lh3.googleusercontent.com/aida/ALJJyrDIyFhNGXqvJPQGpix3zD5o6FBAvmT-Jc4UfU7ovPA03inLH7D7RxCo2n4pUAcDcsINyFowJzo3yW46z_xslRLf9pJYGxaU0hBV-HnmAExNNnbmzrWvKb3gBRklOTkB8vRkOsVUgT2a0yPoDtUc_b54cQJkr7hBLnpT5di1yHN1_Wg-0TklzDkw5w-RcjGqELRl4xqhjagdaWuvpc-b44b2V4ddqFDakAIkZj9ixKdJwQNK4Yo', sold: false }
+      ];
+
+      function safeRead(k, fb) { try { var r = localStorage.getItem(k); return r ? JSON.parse(r) : fb; } catch (e) { return fb; } }
+      function safeWrite(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+      var items = safeRead('nr_items', DEFAULT_ITEMS);
+      var saved = safeRead('nr_saved', []);
+      document.getElementById('saved-count').textContent = String(saved.length);
+
+      var params = new URLSearchParams(window.location.search);
+      var activeQuery = params.get('q') || '';
+      var activeMarket = params.get('market') || '';
+      var activeFilter = params.get('category') || 'all';
+
+      document.getElementById('results-search-input').value = activeQuery;
+
+      var SYNONYMS = {
+        'कार': 'car', 'गाड़ी': 'car bike scooter', 'gaadi': 'car bike scooter', 'gadi': 'car bike scooter',
+        'फोन': 'phone', 'मोबाइल': 'phone', 'mobile': 'phone', 'ipone': 'iphone', 'ifone': 'iphone',
+        'बाइक': 'bike', 'bke': 'bike', 'motorcycle': 'bike', 'स्कूटर': 'scooter', 'scooty': 'scooter',
+        'लैपटॉप': 'laptop', 'lptop': 'laptop', 'pc': 'laptop', 'टीवी': 'tv', 'television': 'tv',
+        'साइकिल': 'cycle', 'bicycle': 'cycle'
+      };
+
+      function smartFilter(query, market, filter) {
+        var list = items.slice();
+        if (market) list = list.filter(function (i) { return i.market === market; });
+        if (filter === 'under20000') {
+          list = list.filter(function (i) { return i.price <= 20000; });
+        } else if (filter && filter !== 'all') {
+          list = list.filter(function (i) { return i.category.toLowerCase() === filter.toLowerCase(); });
+        }
+
+        if (!query.trim()) return { exact: list, close: false };
+
+        var q = query.toLowerCase().trim();
+        var maxPrice = null;
+        var priceMatch = q.match(/(?:under|below|less than|<=?)\s*(\d+)/);
+        if (priceMatch) {
+          maxPrice = parseInt(priceMatch[1], 10);
+          q = q.replace(priceMatch[0], '').trim();
+        }
+
+        var tokens = q.split(/\s+/).filter(Boolean).map(function (t) {
+          return SYNONYMS[t] || t;
+        });
+
+        var exact = list.filter(function (item) {
+          if (maxPrice !== null && item.price > maxPrice) return false;
+          if (tokens.length === 0) return true;
+          var hay = (item.name + ' ' + item.brand + ' ' + item.category + ' ' + item.market + ' ' + item.shopName).toLowerCase();
+          return tokens.every(function (tok) {
+            return tok.split(' ').some(function (sub) { return hay.indexOf(sub) !== -1; });
+          });
+        });
+
+        if (exact.length > 0) return { exact: exact, close: false };
+
+        // Fuzzy close match by market or partial token
+        var closeList = items.filter(function (item) {
+          if (maxPrice !== null && item.price <= maxPrice + 5000) return true;
+          var hay = (item.name + ' ' + item.brand + ' ' + item.category).toLowerCase();
+          return tokens.some(function (tok) {
+            return tok.length >= 3 && hay.indexOf(tok.slice(0, 3)) !== -1;
+          });
+        });
+
+        return { exact: closeList, close: closeList.length > 0 };
+      }
+
+      function formatINR(n) { return '₹' + Number(n).toLocaleString('en-IN'); }
+
+      function render() {
+        var res = smartFilter(activeQuery, activeMarket, activeFilter);
+        var closeBanner = document.getElementById('close-match-banner');
+        var grid = document.getElementById('results-grid');
+        var empty = document.getElementById('empty-state');
+
+        closeBanner.hidden = !res.close;
+        document.getElementById('results-count').textContent = res.exact.length + ' items';
+        document.getElementById('results-title').textContent = activeQuery
+          ? 'Results for "' + activeQuery + '"'
+          : (activeFilter !== 'all' ? activeFilter + ' in Nagri' : 'All Verified Items');
+
+        document.querySelectorAll('#filter-chips [data-filter]').forEach(function (btn) {
+          var isAct = btn.getAttribute('data-filter').toLowerCase() === activeFilter.toLowerCase();
+          btn.className = 'min-h-[38px] px-gutter-lg rounded-full font-label text-label-md border transition-colors duration-state-change ' +
+            (isAct ? 'bg-brand-navy text-pure-white border-brand-navy dark:bg-dark-primary dark:text-dark-on-primary' : 'bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border-light-outline-variant dark:border-dark-outline-variant');
+        });
+
+        if (res.exact.length === 0) {
+          grid.innerHTML = '';
+          empty.hidden = false;
+          document.getElementById('ask-whatsapp-btn').href = 'https://wa.me/919876543210?text=' + encodeURIComponent('Hi Nagri Resale, I searched for "' + (activeQuery || activeFilter) + '" and did not find an exact match. Please let me know if available.');
+          return;
+        }
+
+        empty.hidden = true;
+        grid.innerHTML = res.exact.map(function (item) {
+          var isSaved = saved.indexOf(item.id) !== -1;
+          return (
+            '<article class="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden shadow-sm flex flex-col h-full">' +
+              '<div class="relative bg-pure-white p-gutter-md h-44 flex items-center justify-center">' +
+                '<a href="../item-detail/ItemDetail.html?id=' + encodeURIComponent(item.id) + '" class="block w-full h-full">' +
+                  '<img src="' + item.photo + '" alt="' + item.name + '" class="w-full h-full object-contain">' +
+                '</a>' +
+                '<button type="button" data-heart-id="' + item.id + '" aria-label="Save ' + item.name + '" class="absolute top-gutter-sm right-gutter-sm w-10 h-10 rounded-full bg-light-surface-container-low/95 border border-light-outline-variant inline-flex items-center justify-center">' +
+                  '<span class="material-symbols-outlined text-[20px] ' + (isSaved ? 'text-brand-orange' : 'text-light-on-surface-variant') + '" style="font-variation-settings: \'FILL\' ' + (isSaved ? 1 : 0) + ';">favorite</span>' +
+                '</button>' +
+              '</div>' +
+              '<a href="../item-detail/ItemDetail.html?id=' + encodeURIComponent(item.id) + '" class="p-gutter-lg flex flex-col gap-gutter-xs flex-1 justify-between">' +
+                '<div>' +
+                  '<div class="flex items-start justify-between gap-gutter-sm">' +
+                    '<h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">' + item.name + '</h3>' +
+                    '<span class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-brand-orange text-on-brand-orange font-label text-label-md tabular-nums">' + formatINR(item.price) + '</span>' +
+                  '</div>' +
+                  (item.checked ? '<span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs mt-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm"><span class="material-symbols-outlined text-[14px]">verified</span>Checked by us</span>' : '') +
+                  '<p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-gutter-xs">' + item.brand + ' • ' + item.year + ' • ' + item.condition + '</p>' +
+                '</div>' +
+                '<p class="text-label-sm text-light-primary dark:text-dark-primary pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">From ' + item.shopName + '</p>' +
+              '</a>' +
+            '</article>'
+          );
+        }).join('');
+      }
+
+      document.getElementById('results-search-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        activeQuery = document.getElementById('results-search-input').value;
+        activeMarket = '';
+        render();
+      });
+
+      document.getElementById('filter-chips').addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-filter]');
+        if (!btn) return;
+        activeFilter = btn.getAttribute('data-filter');
+        activeMarket = '';
+        render();
+      });
+
+      document.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-heart-id]');
+        if (!btn) return;
+        e.preventDefault();
+        var id = btn.getAttribute('data-heart-id');
+        var idx = saved.indexOf(id);
+        if (idx === -1) saved.push(id); else saved.splice(idx, 1);
+        safeWrite('nr_saved', saved);
+        document.getElementById('saved-count').textContent = String(saved.length);
+        render();
+      });
+
+      var isDark = safeRead('nr_dark', false);
+      document.documentElement.classList.toggle('dark', isDark);
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+      document.getElementById('theme-toggle').addEventListener('click', function () {
+        isDark = !isDark;
+        safeWrite('nr_dark', isDark);
+        document.documentElement.classList.toggle('dark', isDark);
+        document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+      });
+
+      render();
+    })();
+  </script>
+
+
+</body></html>

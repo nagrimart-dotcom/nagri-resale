@@ -1,0 +1,267 @@
+import { ListingItem, MarketType, PartnerShop } from '../types';
+
+export const WHATSAPP_NUMBER = '919876543210';
+
+export const CATEGORIES: Record<MarketType, Array<{ name: string; iconKey: string }>> = {
+  electronics: [
+    { name: 'Phone', iconKey: 'smartphone' },
+    { name: 'Laptop', iconKey: 'laptop' },
+    { name: 'Desktop PC', iconKey: 'desktop' },
+    { name: 'TV', iconKey: 'tv' },
+    { name: 'Tablet', iconKey: 'tablet' },
+  ],
+  vehicles: [
+    { name: 'Bike', iconKey: 'bike' },
+    { name: 'Scooter', iconKey: 'scooter' },
+    { name: 'Car', iconKey: 'car' },
+    { name: 'Cycle', iconKey: 'cycle' },
+  ],
+};
+
+export const DEFAULT_SHOPS: PartnerShop[] = [
+  {
+    id: 'siddhi-sales',
+    name: 'Siddhi Sales',
+    area: 'Main Road, near Bus Stand, Nagri',
+    market: 'electronics',
+    sells: 'Phones, Laptops & Smart TVs',
+  },
+  {
+    id: 'bunty-computers',
+    name: 'Bunty Computers',
+    area: 'Dhamtari Chowk, Nagri',
+    market: 'electronics',
+    sells: 'Laptops, Desktop PCs & Tablets',
+  },
+  {
+    id: 'nagri-motors',
+    name: 'Nagri Motors',
+    area: 'Raipur Road, Nagri',
+    market: 'vehicles',
+    sells: 'Bikes, Scooters & Used Cars',
+  },
+  {
+    id: 'cg-wheels',
+    name: 'Chhattisgarh Wheels',
+    area: 'Station Para, Nagri',
+    market: 'vehicles',
+    sells: 'Cycles & Commuter Two-Wheelers',
+  },
+];
+
+export const DEFAULT_ITEMS: ListingItem[] = [
+  {
+    id: 'vivo-4g',
+    market: 'electronics',
+    category: 'Phone',
+    name: 'Vivo Y20 4G Phone',
+    brand: 'Vivo',
+    year: 2022,
+    price: 7500,
+    condition: 'Good',
+    shopId: 'siddhi-sales',
+    shopName: 'Siddhi Sales',
+    checked: true,
+    checkedNote: 'Display, battery backup & 4G SIM slot tested',
+    photo:
+      'https://lh3.googleusercontent.com/aida/ALJJyrB3OPoHe5xX-JSf65HPSKCpHxX8Aq_H95ywN6zR7tN44OPCTEOcCk3usymh1-hQCIqlcAlWv3ScA31EmPihZcq7741QeRB3gLwH2HliC-AJ57WjHtmlZLhrl-QQPBy4aMi0jFl8-eeuFluLiUxsw5_lG_iote6uFyX0hZ9LwoMI3amG0f56FpxYdxYN1Q8_Hq7zkwMnbwH7wh_D-ZDLluKAJAXi-VMFMRYHbpKGe_HXbqj7_Q',
+    sold: false,
+    problems: 'Minor back cover scratch',
+    reason: 'Owner upgraded to 5G phone',
+    specs: {
+      model: 'Vivo Y20 (4G)',
+      storageRam: '64GB / 4GB RAM',
+      battery: '86%',
+      warranty: 'No',
+      boxBill: 'Box & Charger',
+    },
+  },
+  {
+    id: 'iphone-xr',
+    market: 'electronics',
+    category: 'Phone',
+    name: 'Apple iPhone XR',
+    brand: 'Apple',
+    year: 2020,
+    price: 18000,
+    condition: 'Very Good',
+    shopId: 'siddhi-sales',
+    shopName: 'Siddhi Sales',
+    checked: true,
+    checkedNote: 'Face ID, True Tone, speakers & camera checked',
+    photo:
+      'https://lh3.googleusercontent.com/aida/ALJJyrCTYeR35yhVrVTA0dJ_XnklhSd_N5sBD_BmnhjOhjqJcsb1uHes9xlRWk82ueEFIfjoqFAfArOngl13I8_gSQKUw5DLJObvo2KeAtJkNZzt2ffHh0WH72RrRfOtZyXOns4QcU2rCDZWFj5muW8fLZrFa5r1EmoNdg8O-0GAv7JkgOiejUdy7VnabgZdZsNDtVvnu0RbzHgcGrFPKRU_gIbHWo-987ApVJA_Zc338HNhPwr98Q',
+    sold: false,
+    problems: 'None',
+    reason: 'Upgraded to iPhone 14',
+    specs: {
+      model: 'iPhone XR 64GB',
+      storageRam: '64GB / 3GB RAM',
+      battery: '84%',
+      warranty: 'No',
+      boxBill: 'Original Box & Bill',
+    },
+  },
+  {
+    id: 'dell-latitude',
+    market: 'electronics',
+    category: 'Laptop',
+    name: 'Dell Latitude 5400 Laptop',
+    brand: 'Dell',
+    year: 2021,
+    price: 17500,
+    condition: 'Good',
+    shopId: 'bunty-computers',
+    shopName: 'Bunty Computers',
+    checked: true,
+    checkedNote: 'SSD health, keyboard keys & hinge checked',
+    photo:
+      'https://lh3.googleusercontent.com/aida/ALJJyrC8ia3grj-ENAT1VmP_VgZDcRFh2fmSAuueAK6XV_PsyUXqobSLvlgK3W2rKLaLIRS9yOOssEeixJO3oOtvc6zaC7bldGNr2jklLPKtm5-9vP0VRTXJqX8-L_lEpGNHjvvOi-XF3MfMH6CZGzH5paDMXGKS3kPL0VCUiF_h2gECP4CM2MXdc4uull8BS5rtIvrZJ6M40MByf3jcGEjKhoM1hMM4_gQcwfXz7RlBO-aG84bviM5x',
+    sold: false,
+    problems: 'Light palmrest wear',
+    reason: 'Office batch upgrade',
+    specs: {
+      model: 'Latitude 5400 i5 8th Gen',
+      storageRam: '256GB SSD / 8GB RAM',
+      battery: '4 hrs backup',
+      warranty: '1 month shop warranty',
+      boxBill: 'Charger & Shop Bill',
+    },
+  },
+  {
+    id: 'bajaj-discover',
+    market: 'vehicles',
+    category: 'Bike',
+    name: 'Bajaj Discover 125',
+    brand: 'Bajaj',
+    year: 2021,
+    price: 48000,
+    condition: 'Good',
+    shopId: 'nagri-motors',
+    shopName: 'Nagri Motors',
+    checked: true,
+    checkedNote: 'Engine sound, brakes, chain & tyres inspected',
+    photo:
+      'https://lh3.googleusercontent.com/aida/ALJJyrAxl6vVB8chNtEgsRv09Gq7NA2UmHCoZ3rXuSzzHI4KuHOL26f67XPzo_tNKW2eFjLpbeLuldqlWHpXh5rgU0vrFCA_bBW4v_zV55QR2I2ID2CGbJSvTAfvnAM7RiicPoROFmvPZfZaMSdeu4KPkOES5Y5dSHgXlvcWES5qo5k9i99IscEuEZa6uoHv5u_RzI9xrBuFJQaHTckZE_LJ1XptwVEAYR1hSmhDfJkDEpajr7Disz3wlDGBDQ',
+    sold: false,
+    problems: 'Small dent on front mudguard',
+    reason: 'Owner shifted to Raipur',
+    specs: {
+      km: '24,500 km',
+      owners: '1st Owner',
+      fuel: 'Petrol',
+      rcInsurance: 'RC & Insurance valid till Nov 2027',
+    },
+  },
+  {
+    id: 'hatchback-swift',
+    market: 'vehicles',
+    category: 'Car',
+    name: 'Maruti Swift VXi Hatchback',
+    brand: 'Maruti Suzuki',
+    year: 2016,
+    price: 210000,
+    condition: 'Good',
+    shopId: 'nagri-motors',
+    shopName: 'Nagri Motors',
+    checked: true,
+    checkedNote: 'Engine, AC cooling & suspension checked',
+    photo:
+      'https://lh3.googleusercontent.com/aida/ALJJyrBHHM-frjI9WPEF7bp59f28bPjonfYCn2PqCpspGZUfJrs4xHUYiKOborwbDCHcXdUQh4Tc_xZEhTwPdX3RygGooqtyN-RuIr--cMZ28pUn_FzOdFcrBYy-f0xHQ_WBa3CGcI0LKhFvVcRwKas7JQwrAJsJjWrqmJO9MUJUnivxSEHdGHsbCk7IzIULtYwfR6xtiCFCM9K2jZS1MrE6k4c5nYa2EcZEc18xUQm1SMSZOuo0VosXe9E',
+    sold: false,
+    problems: 'Rear bumper repainted',
+    reason: 'Family upgrading to SUV',
+    specs: {
+      km: '58,000 km',
+      owners: '2nd Owner',
+      fuel: 'Petrol',
+      rcInsurance: 'RC & Third-party Insurance valid',
+    },
+  },
+  {
+    id: 'honda-activa',
+    market: 'vehicles',
+    category: 'Scooter',
+    name: 'Honda Activa 6G',
+    brand: 'Honda',
+    year: 2022,
+    price: 52500,
+    condition: 'Very Good',
+    shopId: 'cg-wheels',
+    shopName: 'Chhattisgarh Wheels',
+    checked: true,
+    checkedNote: 'Self-start, CVT belt & tyres checked',
+    photo:
+      'https://lh3.googleusercontent.com/aida/ALJJyrCDYqJnxkofYqMwYtFW3AYC_J8ELKjWnUAZivYUOGwKQGHySDbC70bUuiKunitar_yOpIWARz7zUDD0ZArnYs1W9h8Zc3Cc3nY_fK8RuJMrlMNSbHK9qxZ2OEj0LVTgUUNHAjTDXfmd6Cnoxj_08MEMo8GFj7yulWFPnpb5kxiKrJSx5YmNl8d_YAoCJnoOD1B5OQpI5Mlpn0knA6XlbFuL9XJ5OSu5G2oCuZyise0Dwx4iy3wScw',
+    sold: false,
+    problems: 'None',
+    reason: 'College completed',
+    specs: {
+      km: '14,200 km',
+      owners: '1st Owner',
+      fuel: 'Petrol',
+      rcInsurance: 'RC & Comprehensive Insurance',
+    },
+  },
+  {
+    id: 'samsung-tv',
+    market: 'electronics',
+    category: 'TV',
+    name: 'Samsung 32" Smart LED TV',
+    brand: 'Samsung',
+    year: 2022,
+    price: 9800,
+    condition: 'Like New',
+    shopId: 'siddhi-sales',
+    shopName: 'Siddhi Sales',
+    checked: true,
+    checkedNote: 'Display panel, HDMI ports & Wi-Fi tested',
+    photo:
+      'https://lh3.googleusercontent.com/aida/ALJJyrDLhAFkr7VprgEG3KziWQVZnqcjIdvv-BKRFtfLBUhXY3B4r8Q_H39s7cjHddTi-z_SmKoBF02GDZFZU7--V-cvrrEo0YgqNJh1HO3EpFD2eur0rvLLeNguHuqQ_PctijcDuNXwaaSP4IiUTVSSL4yG-rpViO_KFFrcrv4bKEGqbeY_zKxJrCfR3xuP9jdMJgWfC6uiehNZaLxe0DSNteb9M6wLfisWlnlmd0F9NwrSJxb0bI8',
+    sold: false,
+    problems: 'None',
+    reason: 'Bought bigger 43-inch TV',
+    specs: {
+      model: 'UA32T4340',
+      storageRam: 'HD Ready Smart TV',
+      battery: 'N/A',
+      warranty: 'No',
+      boxBill: 'Remote & Wall Mount',
+    },
+  },
+  {
+    id: 'hero-cycle',
+    market: 'vehicles',
+    category: 'Cycle',
+    name: 'Hero Ranger DTB Cycle',
+    brand: 'Hero',
+    year: 2023,
+    price: 4200,
+    condition: 'Like New',
+    shopId: 'cg-wheels',
+    shopName: 'Chhattisgarh Wheels',
+    checked: true,
+    checkedNote: 'Gear shifting & disc brakes tuned',
+    photo:
+      'https://lh3.googleusercontent.com/aida/ALJJyrDIyFhNGXqvJPQGpix3zD5o6FBAvmT-Jc4UfU7ovPA03inLH7D7RxCo2n4pUAcDcsINyFowJzo3yW46z_xslRLf9pJYGxaU0hBV-HnmAExNNnbmzrWvKb3gBRklOTkB8vRkOsVUgT2a0yPoDtUc_b54cQJkr7hBLnpT5di1yHN1_Wg-0TklzDkw5w-RcjGqELRl4xqhjagdaWuvpc-b44b2V4ddqFDakAIkZj9ixKdJwQNK4Yo',
+    sold: false,
+    problems: 'None',
+    reason: 'Bought a scooter',
+    specs: {
+      km: '320 km',
+      owners: '1st Owner',
+      fuel: 'Manual',
+      rcInsurance: 'Original Shop Bill',
+    },
+  },
+];
+
+export const DEFAULT_SAVED_IDS: string[] = ['iphone-xr', 'bajaj-discover'];
+
+export function formatINR(amount: number): string {
+  return '₹' + Number(amount).toLocaleString('en-IN');
+}
+
+export function buildWhatsAppUrl(message: string): string {
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+}

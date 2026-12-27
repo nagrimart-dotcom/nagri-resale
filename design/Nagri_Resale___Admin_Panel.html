@@ -1,0 +1,472 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel — Nagri Resale</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="d57b3797ee0c102c===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand-navy': '#0B2D6B',
+        'brand-orange': '#FF8A00',
+        'light-blue': '#E6F0FF',
+        'dark-navy': '#07152E',
+        'light-gray': '#F5F7FA',
+        'pure-white': '#FFFFFF',
+        'whatsapp': '#075E54',
+        'on-whatsapp': '#FFFFFF',
+        'on-brand-orange': '#07152E',
+        'success': '#146C2E',
+        'on-success': '#FFFFFF',
+        'success-container': '#D3F2DA',
+        'on-success-container': '#0B3D1A',
+        'light-primary': '#0B2D6B',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E6F0FF',
+        'light-on-primary-container': '#07152E',
+        'light-secondary': '#914C00',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FF8A00',
+        'light-on-secondary-container': '#07152E',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F7FA',
+        'light-on-background': '#07152E',
+        'light-surface': '#FFFFFF',
+        'light-surface-container-low': '#F5F7FA',
+        'light-surface-container': '#E6F0FF',
+        'light-surface-container-high': '#DAE2FF',
+        'light-on-surface': '#07152E',
+        'light-on-surface-variant': '#444650',
+        'light-outline': '#747781',
+        'light-outline-variant': '#C4C6D2',
+        'dark-primary': '#B1C5FF',
+        'dark-on-primary': '#07152E',
+        'dark-primary-container': '#0B2D6B',
+        'dark-on-primary-container': '#E6F0FF',
+        'dark-secondary': '#FF8A00',
+        'dark-on-secondary': '#07152E',
+        'dark-secondary-container': '#6F3900',
+        'dark-on-secondary-container': '#FFDCC4',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#07152E',
+        'dark-on-background': '#F5F7FA',
+        'dark-surface': '#0D1E3D',
+        'dark-surface-container-low': '#0B1933',
+        'dark-surface-container': '#132952',
+        'dark-surface-container-high': '#1C3666',
+        'dark-on-surface': '#F5F7FA',
+        'dark-on-surface-variant': '#C4C6D2',
+        'dark-outline': '#8E909B',
+        'dark-outline-variant': '#284483',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,700;0,800;1,800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    body { font-family: 'Instrument Sans', sans-serif; }
+  </style>
+</head>
+<body class="min-h-screen bg-light-background text-light-on-background dark:bg-dark-background dark:text-dark-on-background">
+  <div class="min-h-screen flex flex-col">
+
+    <header class="bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="max-w-6xl mx-auto px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm">
+        <a href="../home/Home.html" class="min-h-[44px] px-gutter-md rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant inline-flex items-center gap-gutter-xs font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+          <span>Storefront</span>
+        </a>
+        <span class="font-headline text-title-lg text-brand-navy dark:text-pure-white">Nagri Resale Admin</span>
+        <button id="theme-toggle" type="button" aria-label="Toggle dark mode" class="w-11 h-11 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant inline-flex items-center justify-center">
+          <span class="material-symbols-outlined text-[20px]" id="theme-icon">dark_mode</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-6xl w-full mx-auto px-page-margin py-gutter-xl">
+      <!-- PIN Login Gate -->
+      <section id="pin-gate" class="max-w-md mx-auto rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl shadow-sm flex flex-col gap-gutter-lg my-gutter-xl">
+        <div class="flex flex-col items-center text-center gap-gutter-xs">
+          <div class="w-14 h-14 rounded-full bg-brand-navy text-pure-white inline-flex items-center justify-center">
+            <span class="material-symbols-outlined text-[28px]">lock</span>
+          </div>
+          <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Super Admin Login</h1>
+          <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Only Nagri Resale super admin can upload items and manage partner shops.</p>
+        </div>
+
+        <form id="pin-form" class="flex flex-col gap-gutter-md">
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md">Enter 4-Digit PIN (Demo: 1234)</span>
+            <input id="pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" class="min-h-[52px] px-gutter-lg rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-center font-mono text-headline-md tracking-widest">
+          </label>
+          <p id="pin-error" hidden role="alert" class="text-label-md text-light-error dark:text-dark-error text-center">Incorrect PIN. Try 1234.</p>
+          <button type="submit" class="min-h-[50px] rounded-DEFAULT bg-brand-navy text-pure-white font-label text-label-lg hover:opacity-95">Unlock Admin Panel</button>
+        </form>
+      </section>
+
+      <!-- Admin Dashboard -->
+      <section id="admin-panel" hidden class="flex flex-col gap-section">
+        <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+          <div>
+            <h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Inventory &amp; Shops</h1>
+            <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Add verified items, register partner shops, or mark items sold.</p>
+          </div>
+          <button id="lock-btn" type="button" class="min-h-[44px] px-gutter-lg rounded-DEFAULT border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md inline-flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-[18px]">lock</span>
+            <span>Lock</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+          <!-- Add Item Form -->
+          <form id="add-item-form" class="lg:col-span-7 rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
+            <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Add New Item</h2>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md">Market</span>
+                <select id="item-market" class="min-h-[46px] rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                  <option value="electronics">Electronics</option>
+                  <option value="vehicles">Vehicles</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md">Category</span>
+                <select id="item-category" class="min-h-12 rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                  <option value="Phone">Phone</option>
+                  <option value="Laptop">Laptop</option>
+                  <option value="Desktop PC">Desktop PC</option>
+                  <option value="TV">TV</option>
+                  <option value="Tablet">Tablet</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md">Partner Shop</span>
+                <select id="item-shop" class="min-h-12 rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant"></select>
+              </label>
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md">Photo Upload</span>
+                <input id="item-photo-file" type="file" accept="image/*" class="text-body-md file:mr-gutter-sm file:py-gutter-xs file:px-gutter-md file:rounded-DEFAULT file:border-0 file:bg-light-primary file:text-light-on-primary">
+              </label>
+            </div>
+
+            <div id="photo-preview-box" hidden class="bg-pure-white rounded-md border border-light-outline-variant p-gutter-md flex items-center justify-center h-36">
+              <img id="photo-preview-img" src alt="Preview" class="max-h-full object-contain">
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md">Item Name</span>
+                <input id="item-name-in" type="text" required placeholder="e.g. Redmi Note 11" class="min-h-12 rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              </label>
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md">Brand</span>
+                <input id="item-brand-in" type="text" required placeholder="e.g. Xiaomi" class="min-h-12 rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md">Year</span>
+                <input id="item-year-in" type="number" required value="2022" class="min-h-12 rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant tabular-nums">
+              </label>
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md">Price (₹)</span>
+                <input id="item-price-in" type="number" required placeholder="8500" class="min-h-12 rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant tabular-nums">
+              </label>
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md">Condition</span>
+                <select id="item-cond-in" class="min-h-12 rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                  <option>Like New</option>
+                  <option>Very Good</option>
+                  <option>Good</option>
+                  <option>Fair</option>
+                </select>
+              </label>
+            </div>
+
+            <!-- Market Specific Fields -->
+            <div id="elec-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <input id="spec-storage" type="text" placeholder="Storage / RAM (e.g. 128GB / 6GB)" class="min-h-12 rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              <input id="spec-battery" type="text" placeholder="Battery health (e.g. 88%)" class="min-h-12 rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+            </div>
+            <div id="veh-fields" hidden class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <input id="spec-km" type="text" placeholder="KM Driven (e.g. 18,000 km)" class="min-h-12 rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              <input id="spec-rc" type="text" placeholder="RC &amp; Insurance status" class="min-h-12 rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <input id="item-problems-in" type="text" placeholder="Known problems (or None)" class="min-h-12 rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              <input id="item-reason-in" type="text" placeholder="Reason for selling" class="min-h-12 rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+            </div>
+
+            <div class="flex flex-col gap-gutter-sm p-gutter-md rounded-md bg-success-container/50">
+              <label class="inline-flex items-center gap-gutter-sm font-label text-label-md">
+                <input id="item-checked-in" type="checkbox" checked class="rounded text-brand-navy">
+                <span>Checked by Nagri Resale</span>
+              </label>
+              <input id="item-checked-note-in" type="text" placeholder="Note on what was checked..." class="min-h-[44px] rounded-DEFAULT bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">
+            </div>
+
+            <button type="submit" class="min-h-[50px] rounded-DEFAULT bg-brand-navy text-pure-white font-label text-label-lg hover:opacity-95">Publish Item</button>
+          </form>
+
+          <!-- Add Shop + Manage Inventory -->
+          <div class="lg:col-span-5 flex flex-col gap-gutter-lg">
+            <form id="add-shop-form" class="rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
+              <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Add Partner Shop</h2>
+              <input id="shop-name-in" type="text" required placeholder="Shop Name (e.g. Verma Mobiles)" class="min-h-12 rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              <input id="shop-area-in" type="text" required placeholder="Area in Nagri" class="min-h-12 rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              <input id="shop-sells-in" type="text" required placeholder="What it sells (e.g. Phones &amp; Chargers)" class="min-h-12 rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              <button type="submit" class="min-h-[48px] rounded-DEFAULT bg-brand-orange text-on-brand-orange font-label text-label-lg hover:opacity-95">Add Shop</button>
+            </form>
+
+            <div class="rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
+              <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Manage Listings</h2>
+              <div id="admin-items-list" class="flex flex-col gap-gutter-sm"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script data-stitch-original-script="ff2ed1e5422013c5===../../images/vivo_phone.jpg|||54037bf409f019af===../../images/iphone_xr.jpg|||fae8d2d2ff399cd4===../../images/bajaj_discover.jpg|||429f25e3894f6388===../../images/hatchback_car.jpg|||ff2ed1e5422013c5===../../images/vivo_phone.jpg">
+    (function () {
+      var DEFAULT_SHOPS = [
+        { id: 'siddhi-sales', name: 'Siddhi Sales', area: 'Main Road, near Bus Stand, Nagri', market: 'electronics', sells: 'Phones, Laptops & Smart TVs' },
+        { id: 'bunty-computers', name: 'Bunty Computers', area: 'Dhamtari Chowk, Nagri', market: 'electronics', sells: 'Laptops, Desktop PCs & Tablets' },
+        { id: 'nagri-motors', name: 'Nagri Motors', area: 'Raipur Road, Nagri', market: 'vehicles', sells: 'Bikes, Scooters & Used Cars' },
+        { id: 'cg-wheels', name: 'Chhattisgarh Wheels', area: 'Station Para, Nagri', market: 'vehicles', sells: 'Cycles & Commuter Two-Wheelers' }
+      ];
+      var DEFAULT_ITEMS = [
+        { id: 'vivo-4g', market: 'electronics', category: 'Phone', name: 'Vivo Y20 4G Phone', brand: 'Vivo', year: 2022, price: 7500, condition: 'Good', shopId: 'siddhi-sales', shopName: 'Siddhi Sales', checked: true, photo: 'https://lh3.googleusercontent.com/aida/ALJJyrB3OPoHe5xX-JSf65HPSKCpHxX8Aq_H95ywN6zR7tN44OPCTEOcCk3usymh1-hQCIqlcAlWv3ScA31EmPihZcq7741QeRB3gLwH2HliC-AJ57WjHtmlZLhrl-QQPBy4aMi0jFl8-eeuFluLiUxsw5_lG_iote6uFyX0hZ9LwoMI3amG0f56FpxYdxYN1Q8_Hq7zkwMnbwH7wh_D-ZDLluKAJAXi-VMFMRYHbpKGe_HXbqj7_Q', sold: false },
+        { id: 'iphone-xr', market: 'electronics', category: 'Phone', name: 'Apple iPhone XR', brand: 'Apple', year: 2020, price: 18000, condition: 'Very Good', shopId: 'siddhi-sales', shopName: 'Siddhi Sales', checked: true, photo: 'https://lh3.googleusercontent.com/aida/ALJJyrCTYeR35yhVrVTA0dJ_XnklhSd_N5sBD_BmnhjOhjqJcsb1uHes9xlRWk82ueEFIfjoqFAfArOngl13I8_gSQKUw5DLJObvo2KeAtJkNZzt2ffHh0WH72RrRfOtZyXOns4QcU2rCDZWFj5muW8fLZrFa5r1EmoNdg8O-0GAv7JkgOiejUdy7VnabgZdZsNDtVvnu0RbzHgcGrFPKRU_gIbHWo-987ApVJA_Zc338HNhPwr98Q', sold: false },
+        { id: 'bajaj-discover', market: 'vehicles', category: 'Bike', name: 'Bajaj Discover 125', brand: 'Bajaj', year: 2021, price: 48000, condition: 'Good', shopId: 'nagri-motors', shopName: 'Nagri Motors', checked: true, photo: 'https://lh3.googleusercontent.com/aida/ALJJyrAxl6vVB8chNtEgsRv09Gq7NA2UmHCoZ3rXuSzzHI4KuHOL26f67XPzo_tNKW2eFjLpbeLuldqlWHpXh5rgU0vrFCA_bBW4v_zV55QR2I2ID2CGbJSvTAfvnAM7RiicPoROFmvPZfZaMSdeu4KPkOES5Y5dSHgXlvcWES5qo5k9i99IscEuEZa6uoHv5u_RzI9xrBuFJQaHTckZE_LJ1XptwVEAYR1hSmhDfJkDEpajr7Disz3wlDGBDQ', sold: false },
+        { id: 'hatchback-swift', market: 'vehicles', category: 'Car', name: 'Maruti Swift VXi Hatchback', brand: 'Maruti Suzuki', year: 2016, price: 210000, condition: 'Good', shopId: 'nagri-motors', shopName: 'Nagri Motors', checked: true, photo: 'https://lh3.googleusercontent.com/aida/ALJJyrBHHM-frjI9WPEF7bp59f28bPjonfYCn2PqCpspGZUfJrs4xHUYiKOborwbDCHcXdUQh4Tc_xZEhTwPdX3RygGooqtyN-RuIr--cMZ28pUn_FzOdFcrBYy-f0xHQ_WBa3CGcI0LKhFvVcRwKas7JQwrAJsJjWrqmJO9MUJUnivxSEHdGHsbCk7IzIULtYwfR6xtiCFCM9K2jZS1MrE6k4c5nYa2EcZEc18xUQm1SMSZOuo0VosXe9E', sold: false }
+      ];
+
+      function safeRead(k, fb) { try { var r = localStorage.getItem(k); return r ? JSON.parse(r) : fb; } catch (e) { return fb; } }
+      function safeWrite(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+      function formatINR(n) { return '₹' + Number(n).toLocaleString('en-IN'); }
+
+      var items = safeRead('nr_items', DEFAULT_ITEMS);
+      var shops = safeRead('nr_shops', DEFAULT_SHOPS);
+      var uploadedPhotoUrl = 'https://lh3.googleusercontent.com/aida/ALJJyrB3OPoHe5xX-JSf65HPSKCpHxX8Aq_H95ywN6zR7tN44OPCTEOcCk3usymh1-hQCIqlcAlWv3ScA31EmPihZcq7741QeRB3gLwH2HliC-AJ57WjHtmlZLhrl-QQPBy4aMi0jFl8-eeuFluLiUxsw5_lG_iote6uFyX0hZ9LwoMI3amG0f56FpxYdxYN1Q8_Hq7zkwMnbwH7wh_D-ZDLluKAJAXi-VMFMRYHbpKGe_HXbqj7_Q';
+
+      document.getElementById('pin-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var pin = document.getElementById('pin-input').value.trim();
+        if (pin === '1234') {
+          document.getElementById('pin-error').hidden = true;
+          document.getElementById('pin-gate').hidden = true;
+          document.getElementById('admin-panel').hidden = false;
+          renderAdmin();
+        } else {
+          document.getElementById('pin-error').hidden = false;
+        }
+      });
+
+      document.getElementById('lock-btn').addEventListener('click', function () {
+        document.getElementById('pin-input').value = '';
+        document.getElementById('admin-panel').hidden = true;
+        document.getElementById('pin-gate').hidden = false;
+      });
+
+      document.getElementById('item-market').addEventListener('change', function (e) {
+        var isVeh = e.target.value === 'vehicles';
+        document.getElementById('elec-fields').hidden = isVeh;
+        document.getElementById('veh-fields').hidden = !isVeh;
+        document.getElementById('item-category').innerHTML = isVeh
+          ? '<option>Bike</option><option>Scooter</option><option>Car</option><option>Cycle</option>'
+          : '<option>Phone</option><option>Laptop</option><option>Desktop PC</option><option>TV</option><option>Tablet</option>';
+      });
+
+      document.getElementById('item-photo-file').addEventListener('change', function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function (ev) {
+          uploadedPhotoUrl = ev.target.result;
+          document.getElementById('photo-preview-img').src = uploadedPhotoUrl;
+          document.getElementById('photo-preview-box').hidden = false;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      function renderAdmin() {
+        document.getElementById('item-shop').innerHTML = shops.map(function (s) {
+          return '<option value="' + s.id + '">' + s.name + '</option>';
+        }).join('');
+
+        document.getElementById('admin-items-list').innerHTML = items.map(function (item) {
+          return (
+            '<div class="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container p-gutter-md flex items-center justify-between gap-gutter-sm border border-light-outline-variant dark:border-dark-outline-variant">' +
+              '<div class="min-w-0">' +
+                '<p class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">' + item.name + (item.sold ? ' (SOLD)' : '') + '</p>' +
+                '<p class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">' + formatINR(item.price) + ' • ' + item.shopName + '</p>' +
+              '</div>' +
+              '<div class="flex items-center gap-gutter-xs shrink-0">' +
+                '<button type="button" data-toggle-sold="' + item.id + '" class="min-h-[36px] px-gutter-sm rounded-sm bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-sm">' + (item.sold ? 'Available' : 'Mark Sold') + '</button>' +
+                '<button type="button" data-delete-id="' + item.id + '" aria-label="Delete ' + item.name + '" class="w-9 h-9 rounded-sm bg-light-error-container text-light-on-error-container inline-flex items-center justify-center">' +
+                  '<span class="material-symbols-outlined text-[18px]">delete</span>' +
+                '</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      document.getElementById('add-item-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var shopId = document.getElementById('item-shop').value;
+        var shopObj = shops.find(function (s) { return s.id === shopId; }) || shops[0];
+        var m = document.getElementById('item-market').value;
+        var newItem = {
+          id: 'item-' + Date.now(),
+          market: m,
+          category: document.getElementById('item-category').value,
+          name: document.getElementById('item-name-in').value.trim(),
+          brand: document.getElementById('item-brand-in').value.trim(),
+          year: Number(document.getElementById('item-year-in').value) || 2022,
+          price: Number(document.getElementById('item-price-in').value) || 5000,
+          condition: document.getElementById('item-cond-in').value,
+          shopId: shopObj.id,
+          shopName: shopObj.name,
+          checked: document.getElementById('item-checked-in').checked,
+          checkedNote: document.getElementById('item-checked-note-in').value.trim() || 'Checked by Nagri Resale',
+          problems: document.getElementById('item-problems-in').value.trim() || 'None',
+          reason: document.getElementById('item-reason-in').value.trim() || 'Upgrading',
+          photo: uploadedPhotoUrl,
+          sold: false,
+          specs: m === 'electronics'
+            ? { storageRam: document.getElementById('spec-storage').value || 'Standard', battery: document.getElementById('spec-battery').value || 'Tested' }
+            : { km: document.getElementById('spec-km').value || 'Verified', rcInsurance: document.getElementById('spec-rc').value || 'Valid RC' }
+        };
+        items.unshift(newItem);
+        safeWrite('nr_items', items);
+        e.target.reset();
+        document.getElementById('photo-preview-box').hidden = true;
+        renderAdmin();
+      });
+
+      document.getElementById('add-shop-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var name = document.getElementById('shop-name-in').value.trim();
+        shops.push({
+          id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+          name: name,
+          area: document.getElementById('shop-area-in').value.trim(),
+          market: 'electronics',
+          sells: document.getElementById('shop-sells-in').value.trim()
+        });
+        safeWrite('nr_shops', shops);
+        e.target.reset();
+        renderAdmin();
+      });
+
+      document.getElementById('admin-items-list').addEventListener('click', function (e) {
+        var soldBtn = e.target.closest('[data-toggle-sold]');
+        if (soldBtn) {
+          var sid = soldBtn.getAttribute('data-toggle-sold');
+          items = items.map(function (i) { if (i.id === sid) i.sold = !i.sold; return i; });
+          safeWrite('nr_items', items);
+          renderAdmin();
+          return;
+        }
+        var delBtn = e.target.closest('[data-delete-id]');
+        if (delBtn) {
+          var did = delBtn.getAttribute('data-delete-id');
+          items = items.filter(function (i) { return i.id !== did; });
+          safeWrite('nr_items', items);
+          renderAdmin();
+        }
+      });
+
+      var isDark = safeRead('nr_dark', false);
+      document.documentElement.classList.toggle('dark', isDark);
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+      document.getElementById('theme-toggle').addEventListener('click', function () {
+        isDark = !isDark;
+        safeWrite('nr_dark', isDark);
+        document.documentElement.classList.toggle('dark', isDark);
+        document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+      });
+    })();
+  </script>
+
+
+</body></html>
