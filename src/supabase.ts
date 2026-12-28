@@ -6,6 +6,7 @@ export const STORAGE_BUCKETS = {
   vehicles: 'vehicle-images',
   mobiles: 'mobile-images',
   profiles: 'profile-images',
+  categories: 'categories',
 } as const;
 
 export type StorageBucketName = (typeof STORAGE_BUCKETS)[keyof typeof STORAGE_BUCKETS];
@@ -25,8 +26,15 @@ let cachedClient: SupabaseClient | null = null;
 
 /**
  * Centralized Supabase client configured via VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.
- * Forwards the signed-in Firebase Auth ID token so Supabase Storage RLS policies
- * can verify user identity and ownership without replacing Firebase Auth.
+ *
+ * Uses Supabase's official Third-Party Auth `accessToken` callback to forward the
+ * current Firebase Auth user's RS256 ID token on every Database and Storage request
+ * without calling any Supabase Auth methods or constructing JWTs manually.
+ *
+ * Required Supabase Dashboard setup:
+ *   Authentication → Sign In / Providers → Third-Party Auth → Firebase (modern-ground-67jcg)
+ * Required Firebase Custom Claim on every user token:
+ *   { role: 'authenticated' }  (set server-side via Firebase Admin SDK)
  */
 export function getSupabaseClient(): SupabaseClient {
   if (!isSupabaseConfigured()) {
@@ -37,6 +45,11 @@ export function getSupabaseClient(): SupabaseClient {
 
   if (!cachedClient) {
     cachedClient = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
       accessToken: async () => {
         const user = auth.currentUser;
         if (!user) return null;
@@ -50,4 +63,38 @@ export function getSupabaseClient(): SupabaseClient {
   }
 
   return cachedClient;
+}
+
+/**
+ * Checks (read-only) whether the signed-in Firebase user's ID token carries the
+ * required `role: 'authenticated'` claim for Supabase Third-Party Auth RLS.
+ * Forces a single token refresh if missing so newly applied claims take effect.
+ */
+export async function checkFirebaseSupabaseRoleClaim(): Promise<{
+  signedIn: boolean;
+  hasAuthenticatedRole: boolean;
+  roleValue: string | null;
+}> {
+  const user = auth.currentUser;
+  if (!user) {
+    return { signedIn: false, hasAuthenticatedRole: false, roleValue: null };
+  }
+
+  try {
+    let tokenResult = await user.getIdTokenResult(false);
+    let role = typeof tokenResult.claims.role === 'string' ? tokenResult.claims.role : null;
+
+    if (role !== 'authenticated') {
+      tokenResult = await user.getIdTokenResult(true);
+      role = typeof tokenResult.claims.role === 'string' ? tokenResult.claims.role : null;
+    }
+
+    return {
+      signedIn: true,
+      hasAuthenticatedRole: role === 'authenticated',
+      roleValue: role,
+    };
+  } catch {
+    return { signedIn: true, hasAuthenticatedRole: false, roleValue: null };
+  }
 }

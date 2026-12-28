@@ -1,5 +1,6 @@
 import { FormEvent, memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Info, MessageCircle, Search, SearchX, X } from 'lucide-react';
+import { useCategories } from '../components/CategoriesContext';
 import { ItemCard } from '../components/ItemCard';
 import { buildWhatsAppUrl } from '../data/seed';
 import { t } from '../i18n';
@@ -55,7 +56,29 @@ export const SearchResultsPage = memo(function SearchResultsPage({
   }, [initialQuery, initialMarket, initialCategory]);
 
   const deferredQuery = useDeferredValue(activeQuery);
+  const { categories: dynamicCategories } = useCategories();
   const dict = t(lang);
+
+  const filterChips = useMemo(() => {
+    const seen = new Set(FILTER_CHIPS.map((c) => c.key.toLowerCase()));
+    const dynamicChips: Array<{ key: string; label: string }> = [];
+    for (const cat of dynamicCategories) {
+      const key = cat.name.trim();
+      if (key && !seen.has(key.toLowerCase())) {
+        seen.add(key.toLowerCase());
+        dynamicChips.push({ key, label: key });
+      }
+    }
+    if (dynamicChips.length === 0) return FILTER_CHIPS;
+    // Place dynamic categories right before "Under ₹20,000"
+    const underIdx = FILTER_CHIPS.findIndex((c) => c.key === 'under20000');
+    if (underIdx === -1) return [...FILTER_CHIPS, ...dynamicChips];
+    return [
+      ...FILTER_CHIPS.slice(0, underIdx),
+      ...dynamicChips,
+      ...FILTER_CHIPS.slice(underIdx),
+    ];
+  }, [dynamicCategories]);
 
   const { items: matchedItems, isCloseMatch } = useMemo(
     () => smartSearchItems(items, deferredQuery, activeMarket, activeFilter),
@@ -158,7 +181,7 @@ export const SearchResultsPage = memo(function SearchResultsPage({
 
         {/* Interactive Filter Chips (scrollable single row on phones, wraps on sm+) */}
         <div className="flex items-center gap-2 overflow-x-auto nr-no-scrollbar sm:flex-wrap pb-0.5">
-          {FILTER_CHIPS.map((chip) => {
+          {filterChips.map((chip) => {
             const isActive = activeFilter.toLowerCase() === chip.key.toLowerCase();
             return (
               <button

@@ -12,6 +12,7 @@ import {
   Store,
   Wallet,
 } from 'lucide-react';
+import { useCategories } from '../components/CategoriesContext';
 import { ItemCard } from '../components/ItemCard';
 import { buildWhatsAppUrl } from '../data/seed';
 import { t } from '../i18n';
@@ -37,7 +38,19 @@ export const HomePage = memo(function HomePage({
   lang,
 }: HomePageProps) {
   const [query, setQuery] = useState('');
+  const { categories: dynamicCategories } = useCategories();
   const dict = t(lang);
+
+  const countByCategory = useMemo(() => {
+    const map = new Map<string, number>();
+    for (let i = 0; i < items.length; i++) {
+      if (!items[i].sold) {
+        const key = items[i].category.trim().toLowerCase();
+        map.set(key, (map.get(key) || 0) + 1);
+      }
+    }
+    return map;
+  }, [items]);
 
   const { elecCount, vehCount, freshItems } = useMemo(() => {
     let e = 0;
@@ -213,6 +226,60 @@ export const HomePage = memo(function HomePage({
           </button>
         </div>
       </section>
+
+      {/* Dynamic Supabase Categories */}
+      {dynamicCategories.length > 0 && (
+        <section className="nr-container nr-safe-x pb-6 sm:pb-8">
+          <div className="flex items-center justify-between gap-3 mb-3.5 sm:mb-4">
+            <h2 className="font-headline nr-section-title font-bold text-light-on-surface dark:text-dark-on-surface min-w-0 break-words">
+              {dict.browseByCategory}
+            </h2>
+          </div>
+          <div className="grid grid-cols-2 min-[480px]:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3.5 items-stretch">
+            {dynamicCategories.map((cat) => {
+              const count = countByCategory.get(cat.name.trim().toLowerCase()) || 0;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => navigate({ page: 'search', category: cat.name })}
+                  className="rounded-[16px] bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-3 flex flex-col items-center text-center gap-2 nr-card-interactive cursor-pointer min-w-0 h-full justify-between"
+                >
+                  <div className="flex flex-col items-center gap-2 w-full min-w-0">
+                    <div className="w-full aspect-square max-h-24 rounded-[12px] bg-pure-white border border-light-outline-variant/60 flex items-center justify-center overflow-hidden p-1.5">
+                      <img
+                        src={cat.image_url}
+                        alt={cat.name}
+                        loading="lazy"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <span className="font-title text-[14px] sm:text-[15px] font-semibold text-light-on-surface dark:text-dark-on-surface break-words line-clamp-2">
+                      {cat.name}
+                    </span>
+                    {cat.description && (
+                      <span className="text-[11px] leading-[15px] text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-2 break-words">
+                        {cat.description}
+                      </span>
+                    )}
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${
+                      count > 0
+                        ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-primary-container dark:text-dark-on-primary-container tabular-nums'
+                        : 'bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                    }`}
+                  >
+                    {count > 0 ? `${count} ${dict.available}` : dict.comingSoon}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Fresh Arrivals */}
       <section className="nr-container nr-safe-x pb-6 sm:pb-8">

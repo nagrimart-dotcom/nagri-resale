@@ -2,6 +2,7 @@ import { FormEvent, memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
+  FolderPlus,
   Image as ImageIcon,
   Loader2,
   Lock,
@@ -15,10 +16,14 @@ import {
 import { GoogleMark, UserAvatar } from '../components/AccountPanel';
 import { useAuth } from '../components/AuthContext';
 import { BrandLogo } from '../components/BrandLogo';
+import { useCategories } from '../components/CategoriesContext';
+import { CategoryFormModal } from '../components/CategoryFormModal';
 import { ListingImageManager } from '../components/ListingImageManager';
+import { ManageCategoriesSection } from '../components/ManageCategoriesSection';
 import { ManageSuperAdminsSection } from '../components/ManageSuperAdminsSection';
 import { formatINR } from '../data/seed';
-import { ListingItem, MarketType, PartnerShop, RouteView } from '../types';
+import { CategoryRecord, ListingItem, MarketType, PartnerShop, RouteView } from '../types';
+import { mergeCategoryNames } from '../utils/categories';
 import { deleteImageByUrl, isSupabasePublicImageUrl } from '../utils/storage';
 
 interface AdminPageProps {
@@ -65,11 +70,14 @@ const AdminPage = memo(function AdminPage({
     signInWithGoogle,
     logout,
   } = useAuth();
+  const { categories: dynamicCategories, upsertCategoryLocal } = useCategories();
   const [unlocked, setUnlocked] = useState(false);
   const [pin, setPin] = useState('');
   const [pinError, setPinError] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [visibleListings, setVisibleListings] = useState(LISTING_PAGE_SIZE);
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<CategoryRecord | null>(null);
 
   // Immediately lock the panel if auth is lost or user is not an authorized admin.
   useEffect(() => {
@@ -77,6 +85,8 @@ const AdminPage = memo(function AdminPage({
       setUnlocked(false);
       setPin('');
       setPinError(false);
+      setCategoryModalOpen(false);
+      setEditingCategory(null);
     }
   }, [user, isAdmin]);
 
@@ -231,7 +241,14 @@ const AdminPage = memo(function AdminPage({
     showToast(`Added partner shop "${newShop.name}".`);
   };
 
-  const categories = market === 'vehicles' ? VEH_CATEGORIES : ELEC_CATEGORIES;
+  const categories = useMemo(
+    () =>
+      mergeCategoryNames(
+        market === 'vehicles' ? VEH_CATEGORIES : ELEC_CATEGORIES,
+        dynamicCategories
+      ),
+    [market, dynamicCategories]
+  );
   const shownListings = useMemo(
     () => items.slice(0, visibleListings),
     [items, visibleListings]
@@ -505,7 +522,18 @@ const AdminPage = memo(function AdminPage({
                   Add verified items, register partner shops, or mark items sold.
                 </p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingCategory(null);
+                    setCategoryModalOpen(true);
+                  }}
+                  className="min-h-[44px] px-4 rounded-[10px] bg-brand-orange text-on-brand-orange text-[13px] font-semibold inline-flex items-center gap-1.5 hover:opacity-95 cursor-pointer nr-btn-press shrink-0 whitespace-nowrap"
+                >
+                  <FolderPlus className="w-[18px] h-[18px] shrink-0" />
+                  <span>Add New Category</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -895,9 +923,39 @@ const AdminPage = memo(function AdminPage({
               </div>
             </div>
 
+            <ManageCategoriesSection
+              items={items}
+              onAddNew={() => {
+                setEditingCategory(null);
+                setCategoryModalOpen(true);
+              }}
+              onEdit={(cat) => {
+                setEditingCategory(cat);
+                setCategoryModalOpen(true);
+              }}
+              onNotify={showToast}
+            />
+
             {isMasterSuperAdmin && (
               <ManageSuperAdminsSection onNotify={showToast} />
             )}
+
+            <CategoryFormModal
+              open={categoryModalOpen}
+              editingCategory={editingCategory}
+              onClose={() => {
+                setCategoryModalOpen(false);
+                setEditingCategory(null);
+              }}
+              onSaved={(saved, isEdit) => {
+                upsertCategoryLocal(saved);
+                showToast(
+                  isEdit
+                    ? `Updated category "${saved.name}".`
+                    : `Created category "${saved.name}".`
+                );
+              }}
+            />
           </section>
         )}
       </main>

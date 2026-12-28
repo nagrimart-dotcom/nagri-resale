@@ -62,3 +62,13 @@ export interface ListingItem {
   reason?: string;
   specs?: ElectronicsSpecs & VehicleSpecs;
 }
+
+export interface CategoryRecord {
+  id: string;
+  name: string;
+  description: string | null;
+  image_url: string;
+  created_at: string;
+  updated_at: string;
+  created_by: string;
+}

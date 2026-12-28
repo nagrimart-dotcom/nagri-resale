@@ -25,6 +25,7 @@ import {
 import { buildWhatsAppUrl, CATEGORIES } from '../data/seed';
 import { Language, MobileSheetType, RouteView } from '../types';
 import { AccountPanel } from './AccountPanel';
+import { useCategories } from './CategoriesContext';
 
 interface MobileBottomNavProps {
   route: RouteView;
@@ -72,6 +73,7 @@ export const MobileBottomNav = memo(function MobileBottomNav({
   onToggleLang,
 }: MobileBottomNavProps) {
   const isHi = lang === 'hi';
+  const { categories: dynamicCategories } = useCategories();
   const labels = {
     home: isHi ? 'होम' : 'Home',
     categories: isHi ? 'श्रेणी' : 'Categories',
@@ -210,6 +212,35 @@ export const MobileBottomNav = memo(function MobileBottomNav({
                     ))}
                   </div>
                 </div>
+
+                {/* Dynamic Supabase Categories */}
+                {dynamicCategories.length > 0 && (
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[12px] font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant px-0.5">
+                      {isHi ? 'अन्य श्रेणियाँ' : 'More Categories'}
+                    </span>
+                    <div className="grid grid-cols-2 gap-2">
+                      {dynamicCategories.map((cat) => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => goSafe({ page: 'search', category: cat.name })}
+                          className="min-h-[42px] px-2.5 rounded-[10px] bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant inline-flex items-center gap-2 text-[13px] font-semibold text-light-on-surface dark:text-dark-on-surface nr-btn-press cursor-pointer min-w-0"
+                        >
+                          <img
+                            src={cat.image_url}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            referrerPolicy="no-referrer"
+                            className="w-6 h-6 rounded-[6px] object-contain bg-pure-white shrink-0"
+                          />
+                          <span className="truncate">{cat.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="flex flex-col gap-2">

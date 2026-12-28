@@ -1,10 +1,10 @@
 import { auth } from '../firebase';
 import {
+  checkFirebaseSupabaseRoleClaim,
   getSupabaseClient,
   isSupabaseConfigured,
   STORAGE_BUCKETS,
   StorageBucketName,
-  supabaseAnonKey,
   supabaseUrl,
 } from '../supabase';
 
@@ -51,6 +51,83 @@ export function validateImageFile(file: File): string | null {
     return `"${file.name}" exceeds the 5 MB size limit.`;
   }
   return null;
+}
+
+const CATEGORY_OPTIMIZE_MAX_DIM = 800;
+const CATEGORY_OPTIMIZE_SKIP_BYTES = 120 * 1024;
+const CATEGORY_OPTIMIZE_QUALITY = 0.82;
+
+/**
+ * Compresses and resizes large category images in the browser (max 800px WebP/JPEG)
+ * for faster mobile loading. Returns the original file if optimization is unsupported
+ * or does not reduce file size.
+ */
+export async function optimizeCategoryImage(file: File): Promise<File> {
+  const mime = file.type.toLowerCase();
+  if (
+    typeof document === 'undefined' ||
+    mime === 'image/gif' ||
+    mime === 'image/avif' ||
+    file.size <= CATEGORY_OPTIMIZE_SKIP_BYTES
+  ) {
+    return file;
+  }
+
+  let objectUrl = '';
+  try {
+    objectUrl = URL.createObjectURL(file);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('decode_failed'));
+      el.src = objectUrl;
+    });
+
+    const width = img.naturalWidth || img.width;
+    const height = img.naturalHeight || img.height;
+    if (!width || !height) return file;
+
+    const longest = Math.max(width, height);
+    const scale = longest > CATEGORY_OPTIMIZE_MAX_DIM ? CATEGORY_OPTIMIZE_MAX_DIM / longest : 1;
+    const targetW = Math.max(1, Math.round(width * scale));
+    const targetH = Math.max(1, Math.round(height * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    const exportBlob = (type: string, quality: number) =>
+      new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+
+    let blob = await exportBlob('image/webp', CATEGORY_OPTIMIZE_QUALITY);
+    let outExt = 'webp';
+    if (!blob || blob.type !== 'image/webp') {
+      blob = await exportBlob('image/jpeg', CATEGORY_OPTIMIZE_QUALITY);
+      outExt = 'jpg';
+    }
+
+    if (!blob || blob.size === 0 || blob.size >= file.size) {
+      return file;
+    }
+
+    const baseName = file.name.replace(/\.[^.]+$/, '').slice(0, 60) || 'category';
+    return new File([blob], `${baseName}.${outExt}`, {
+      type: blob.type,
+      lastModified: Date.now(),
+    });
+  } catch {
+    return file;
+  } finally {
+    if (objectUrl) {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
 }
 
 function getFileExtension(file: File): string {
@@ -115,75 +192,41 @@ export function getPublicImageUrl(bucket: StorageBucketName, path: string): stri
   return data.publicUrl;
 }
 
-function formatStorageError(status: number | undefined, rawMessage: string): string {
+function formatStorageError(
+  rawMessage: string,
+  claimInfo?: { hasAuthenticatedRole: boolean; roleValue: string | null }
+): string {
   const lower = rawMessage.toLowerCase();
-  if (status === 401 || status === 403 || lower.includes('row-level security') || lower.includes('unauthorized')) {
-    return 'Upload blocked by Supabase Storage security policies. Enable Firebase Third-Party Auth in Supabase and apply supabase-storage-policies.sql.';
+
+  if (lower.includes('"alg"') || (lower.includes('algorithm') && lower.includes('not allowed'))) {
+    return 'Supabase rejected the Firebase RS256 ID token ("alg" header not allowed). Enable Firebase Third-Party Auth in Supabase Dashboard → Authentication → Sign In / Providers → Third-Party Auth with project ID "modern-ground-67jcg".';
   }
-  if (status === 404 || lower.includes('bucket not found')) {
-    return 'Storage bucket not found in Supabase. Make sure vehicle-images, mobile-images, and profile-images exist.';
+
+  if (lower.includes('role') && lower.includes('does not exist')) {
+    return 'Firebase token has an invalid Postgres role claim. Set custom claim role: "authenticated" (and use app_role for admin privileges).';
   }
-  if (status === 413 || lower.includes('payload too large') || lower.includes('exceeded the maximum')) {
+
+  if (
+    lower.includes('row-level security') ||
+    lower.includes('unauthorized') ||
+    lower.includes('accessdenied') ||
+    lower.includes('permission denied')
+  ) {
+    if (claimInfo && !claimInfo.hasAuthenticatedRole) {
+      return `Upload blocked by Supabase Storage security policies: your Firebase account token is missing the required custom claim role: "authenticated" (current: ${claimInfo.roleValue ?? 'none'}). Run the Firebase Admin claim script or Cloud Function and sign out/in again.`;
+    }
+    return 'Upload blocked by Supabase Storage security policies. Make sure Firebase Third-Party Auth ("modern-ground-67jcg") is enabled and supabase-storage-policies.sql has been applied.';
+  }
+
+  if (lower.includes('bucket not found') || lower.includes('nosuchbucket')) {
+    return 'Storage bucket not found or inaccessible in Supabase. Make sure vehicle-images, mobile-images, profile-images, and categories exist and supabase-storage-policies.sql has been applied.';
+  }
+
+  if (lower.includes('payload too large') || lower.includes('exceeded the maximum')) {
     return 'Image file is too large for the bucket size limit (max 5 MB).';
   }
+
   return rawMessage || 'Image upload failed. Please try again.';
-}
-
-async function uploadWithProgressXhr(
-  bucket: StorageBucketName,
-  path: string,
-  file: File,
-  idToken: string,
-  onProgress?: (percent: number) => void
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const encodedPath = path
-      .split('/')
-      .map((seg) => encodeURIComponent(seg))
-      .join('/');
-    const endpoint = `${supabaseUrl}/storage/v1/object/${encodeURIComponent(bucket)}/${encodedPath}`;
-
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', endpoint, true);
-    xhr.setRequestHeader('apikey', supabaseAnonKey);
-    xhr.setRequestHeader('Authorization', `Bearer ${idToken}`);
-    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
-    xhr.setRequestHeader('x-upsert', 'false');
-    xhr.setRequestHeader('cache-control', '3600');
-
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable && onProgress) {
-        const pct = Math.min(99, Math.max(1, Math.round((event.loaded / event.total) * 100)));
-        onProgress(pct);
-      }
-    };
-
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        onProgress?.(100);
-        resolve();
-        return;
-      }
-      let message = `Upload failed (HTTP ${xhr.status}).`;
-      try {
-        const body = JSON.parse(xhr.responseText) as { message?: string; error?: string };
-        message = body.message || body.error || message;
-      } catch {
-        // Keep generic message
-      }
-      reject(new Error(formatStorageError(xhr.status, message)));
-    };
-
-    xhr.onerror = () => {
-      reject(new Error('Network error while uploading image. Please check your connection and try again.'));
-    };
-
-    xhr.onabort = () => {
-      reject(new Error('Image upload was cancelled.'));
-    };
-
-    xhr.send(file);
-  });
 }
 
 export async function uploadImageToSupabase(params: {
@@ -210,12 +253,24 @@ export async function uploadImageToSupabase(params: {
     throw new Error(validationError);
   }
 
-  const idToken = await user.getIdToken();
+  onProgress?.(10);
+  const claimInfo = await checkFirebaseSupabaseRoleClaim();
   const path = buildObjectPath(file, user.uid, folder);
 
-  onProgress?.(1);
-  await uploadWithProgressXhr(bucket, path, file, idToken, onProgress);
+  onProgress?.(35);
+  const client = getSupabaseClient();
+  const { error } = await client.storage.from(bucket).upload(path, file, {
+    cacheControl: '3600',
+    upsert: false,
+    contentType: file.type || 'application/octet-stream',
+  });
 
+  if (error) {
+    onProgress?.(0);
+    throw new Error(formatStorageError(error.message, claimInfo));
+  }
+
+  onProgress?.(100);
   const publicUrl = getPublicImageUrl(bucket, path);
   return { bucket, path, publicUrl };
 }
@@ -239,10 +294,11 @@ export async function deleteImageByUrl(url: string): Promise<{ deleted: boolean;
     return { deleted: false, error: 'Please sign in to delete uploaded images.' };
   }
 
+  const claimInfo = await checkFirebaseSupabaseRoleClaim();
   const client = getSupabaseClient();
   const { error } = await client.storage.from(parsed.bucket).remove([parsed.path]);
   if (error) {
-    return { deleted: false, error: formatStorageError(undefined, error.message) };
+    return { deleted: false, error: formatStorageError(error.message, claimInfo) };
   }
 
   return { deleted: true };

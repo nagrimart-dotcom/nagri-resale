@@ -11,6 +11,7 @@ import {
   Tablet,
   Tv,
 } from 'lucide-react';
+import { useCategories } from '../components/CategoriesContext';
 import { ItemCard } from '../components/ItemCard';
 import { CATEGORIES } from '../data/seed';
 import { t } from '../i18n';
@@ -60,6 +61,7 @@ export const MarketPage = memo(function MarketPage({
   lang,
 }: MarketPageProps) {
   const [query, setQuery] = useState('');
+  const { categories: dynamicCategories } = useCategories();
   const dict = t(lang);
   const isVeh = market === 'vehicles';
 
@@ -67,6 +69,14 @@ export const MarketPage = memo(function MarketPage({
   const marketShops = useMemo(() => shops.filter((s) => s.market === market), [shops, market]);
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
   const cats = CATEGORIES[market];
+
+  const extraDynamicCats = useMemo(() => {
+    const existing = new Set([
+      ...CATEGORIES.electronics.map((c) => c.name.toLowerCase()),
+      ...CATEGORIES.vehicles.map((c) => c.name.toLowerCase()),
+    ]);
+    return dynamicCategories.filter((c) => !existing.has(c.name.trim().toLowerCase()));
+  }, [dynamicCategories]);
 
   const handleOpenItem = useCallback(
     (id: string) => navigate({ page: 'item', id }),
@@ -154,6 +164,45 @@ export const MarketPage = memo(function MarketPage({
                     }`}
                   >
                     <CategoryIcon iconKey={c.iconKey} />
+                  </div>
+                  <span className="font-title text-[15px] sm:text-[16px] font-semibold text-light-on-surface dark:text-dark-on-surface break-words">
+                    {c.name}
+                  </span>
+                </div>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] sm:text-[12px] font-semibold whitespace-nowrap ${
+                    count > 0
+                      ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-primary-container dark:text-dark-on-primary-container tabular-nums'
+                      : 'bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                  }`}
+                >
+                  {count > 0 ? `${count} ${dict.available}` : dict.comingSoon}
+                </span>
+              </button>
+            );
+          })}
+
+          {extraDynamicCats.map((c) => {
+            const count = items.filter(
+              (i) => i.category.toLowerCase() === c.name.trim().toLowerCase() && !i.sold
+            ).length;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => navigate({ page: 'search', category: c.name })}
+                className="rounded-[16px] bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-3.5 sm:p-4 flex flex-col items-center text-center gap-2 nr-card-interactive cursor-pointer min-w-0 h-full justify-between"
+              >
+                <div className="flex flex-col items-center gap-2 min-w-0">
+                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-pure-white border border-light-outline-variant inline-flex items-center justify-center shrink-0 overflow-hidden p-1">
+                    <img
+                      src={c.image_url}
+                      alt={c.name}
+                      loading="lazy"
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-contain"
+                    />
                   </div>
                   <span className="font-title text-[15px] sm:text-[16px] font-semibold text-light-on-surface dark:text-dark-on-surface break-words">
                     {c.name}
