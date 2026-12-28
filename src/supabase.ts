@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { auth } from './firebase';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import { app, auth } from './firebase';
 import { MarketType } from './types';
 
 export const STORAGE_BUCKETS = {
@@ -23,6 +24,12 @@ export function isSupabaseConfigured(): boolean {
 }
 
 let cachedClient: SupabaseClient | null = null;
+let claimSyncInFlight: Promise<{
+  signedIn: boolean;
+  hasAuthenticatedRole: boolean;
+  roleValue: string | null;
+}> | null = null;
+let callableAttemptedForUid: string | null = null;
 
 /**
  * Centralized Supabase client configured via VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.
@@ -65,10 +72,19 @@ export function getSupabaseClient(): SupabaseClient {
   return cachedClient;
 }
 
+export function resetClaimSyncCache(): void {
+  callableAttemptedForUid = null;
+  claimSyncInFlight = null;
+}
+
 /**
- * Checks (read-only) whether the signed-in Firebase user's ID token carries the
- * required `role: 'authenticated'` claim for Supabase Third-Party Auth RLS.
- * Forces a single token refresh if missing so newly applied claims take effect.
+ * Ensures the signed-in Firebase user's ID token carries `role: 'authenticated'`
+ * for Supabase Third-Party Auth RLS:
+ * 1. Reads cached ID token claims.
+ * 2. Forces a single token refresh if missing (picks up Admin SDK backfill updates).
+ * 3. If still missing and the `ensureAuthenticatedClaim` Cloud Function is deployed,
+ *    calls it once per sign-in session and force-refreshes the ID token so Supabase's
+ *    `accessToken` callback immediately sends the updated JWT.
  */
 export async function checkFirebaseSupabaseRoleClaim(): Promise<{
   signedIn: boolean;
@@ -80,21 +96,55 @@ export async function checkFirebaseSupabaseRoleClaim(): Promise<{
     return { signedIn: false, hasAuthenticatedRole: false, roleValue: null };
   }
 
-  try {
-    let tokenResult = await user.getIdTokenResult(false);
-    let role = typeof tokenResult.claims.role === 'string' ? tokenResult.claims.role : null;
+  if (claimSyncInFlight) {
+    return claimSyncInFlight;
+  }
 
-    if (role !== 'authenticated') {
+  const run = async () => {
+    try {
+      let tokenResult = await user.getIdTokenResult(false);
+      let role = typeof tokenResult.claims.role === 'string' ? tokenResult.claims.role : null;
+      if (role === 'authenticated') {
+        return { signedIn: true, hasAuthenticatedRole: true, roleValue: role };
+      }
+
+      // Refresh once in case the claim was recently updated by the Admin SDK script/trigger.
       tokenResult = await user.getIdTokenResult(true);
       role = typeof tokenResult.claims.role === 'string' ? tokenResult.claims.role : null;
-    }
+      if (role === 'authenticated') {
+        return { signedIn: true, hasAuthenticatedRole: true, roleValue: role };
+      }
 
-    return {
-      signedIn: true,
-      hasAuthenticatedRole: role === 'authenticated',
-      roleValue: role,
-    };
-  } catch {
-    return { signedIn: true, hasAuthenticatedRole: false, roleValue: null };
-  }
+      // Attempt self-service callable Cloud Function once per user session if deployed.
+      if (callableAttemptedForUid !== user.uid) {
+        callableAttemptedForUid = user.uid;
+        try {
+          const functions = getFunctions(app, 'us-central1');
+          const syncClaim = httpsCallable<undefined, { ok?: boolean; updated?: boolean }>(
+            functions,
+            'ensureAuthenticatedClaim'
+          );
+          await syncClaim();
+          // Force-refresh ID token immediately so Supabase receives the updated claim.
+          tokenResult = await user.getIdTokenResult(true);
+          role = typeof tokenResult.claims.role === 'string' ? tokenResult.claims.role : null;
+        } catch {
+          // Callable function not deployed yet (or Blaze plan disabled); handled cleanly by caller.
+        }
+      }
+
+      return {
+        signedIn: true,
+        hasAuthenticatedRole: role === 'authenticated',
+        roleValue: role,
+      };
+    } catch {
+      return { signedIn: true, hasAuthenticatedRole: false, roleValue: null };
+    } finally {
+      claimSyncInFlight = null;
+    }
+  };
+
+  claimSyncInFlight = run();
+  return claimSyncInFlight;
 }

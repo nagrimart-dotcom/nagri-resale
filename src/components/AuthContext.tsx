@@ -23,7 +23,11 @@ import {
   isSupabasePublicImageUrl,
   replaceImageInSupabase,
 } from '../utils/storage';
-import { STORAGE_BUCKETS } from '../supabase';
+import {
+  checkFirebaseSupabaseRoleClaim,
+  resetClaimSyncCache,
+  STORAGE_BUCKETS,
+} from '../supabase';
 import { MASTER_SUPER_ADMIN_EMAIL } from '../utils/superAdmins';
 
 export { MASTER_SUPER_ADMIN_EMAIL };
@@ -229,6 +233,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (!nextUser) {
         syncedUidRef.current = null;
+        resetClaimSyncCache();
         setProfile(null);
         setRole('user');
         setAdminChecking(false);
@@ -238,6 +243,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setAuthReady(true);
       setAdminChecking(true);
+
+      // Non-blocking: ensures Supabase Third-Party Auth receives a refreshed ID token
+      // carrying `role: 'authenticated'` if the Cloud Function or Admin script is active.
+      void checkFirebaseSupabaseRoleClaim();
 
       let resolvedRole: UserRole = 'user';
       try {
@@ -291,6 +300,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAuthLoading(true);
     try {
       syncedUidRef.current = null;
+      resetClaimSyncCache();
       await signOut(auth);
       setProfile(null);
       setRole('user');
