@@ -3,14 +3,14 @@ import { Info, MessageCircle, Search, SearchX, X } from 'lucide-react';
 import { ItemCard } from '../components/ItemCard';
 import { buildWhatsAppUrl } from '../data/seed';
 import { t } from '../i18n';
-import { Language, ListingItem, MarketType, RouteView } from '../types';
+import { Language, ListingItem, MarketType, NavigateOptions, RouteView } from '../types';
 import { smartSearchItems } from '../utils/search';
 
 interface SearchResultsPageProps {
   items: ListingItem[];
   savedIds: string[];
   onToggleSave: (id: string) => void;
-  navigate: (next: RouteView) => void;
+  navigate: (next: RouteView, options?: NavigateOptions) => void;
   lang: Language;
   initialQuery?: string;
   initialMarket?: MarketType | '';
@@ -75,15 +75,31 @@ export const SearchResultsPage = memo(function SearchResultsPage({
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    setActiveQuery(inputQuery);
+    const trimmed = inputQuery.trim();
+    setActiveQuery(trimmed);
     setActiveMarket('');
     setVisibleCount(PAGE_SIZE);
+    navigate({
+      page: 'search',
+      q: trimmed,
+      market: '',
+      category: activeFilter,
+    });
   };
 
   const handleClear = () => {
     setInputQuery('');
     setActiveQuery('');
     setVisibleCount(PAGE_SIZE);
+    navigate(
+      {
+        page: 'search',
+        q: '',
+        market: activeMarket,
+        category: activeFilter,
+      },
+      { replace: true }
+    );
   };
 
   const title = activeQuery.trim()
@@ -152,6 +168,15 @@ export const SearchResultsPage = memo(function SearchResultsPage({
                   setActiveFilter(chip.key);
                   setActiveMarket('');
                   setVisibleCount(PAGE_SIZE);
+                  navigate(
+                    {
+                      page: 'search',
+                      q: activeQuery.trim(),
+                      market: '',
+                      category: chip.key,
+                    },
+                    { replace: true }
+                  );
                 }}
                 className={`min-h-[40px] sm:min-h-[38px] px-3.5 sm:px-4 rounded-full text-[13px] font-semibold border nr-btn-press cursor-pointer whitespace-nowrap shrink-0 ${
                   isActive

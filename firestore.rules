@@ -1,0 +1,266 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Shared Security Primitives
+    // ------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function masterEmail() {
+      return 'sarvagyamishra70@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 3
+        && email.size() <= 254
+        && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidLowerEmailId(emailId) {
+      return emailId is string
+        && emailId.size() >= 3
+        && emailId.size() <= 254
+        && emailId.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function tokenEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isMasterSuperAdmin() {
+      return isEmailVerified() && tokenEmailLower() == masterEmail();
+    }
+
+    function hasSuperAdminGrant() {
+      return isEmailVerified()
+        && (
+          exists(/databases/$(database)/documents/super_admins/$(tokenEmailLower()))
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isSuperAdmin() {
+      return isMasterSuperAdmin() || hasSuperAdminGrant();
+    }
+
+    function isProtectedMasterUserDoc(data) {
+      return data.role == 'master_super_admin' || data.email.lower() == masterEmail();
+    }
+
+    function matchesAllowedRoleForSelf(roleValue) {
+      return (isMasterSuperAdmin() && roleValue == 'master_super_admin')
+        || (!isMasterSuperAdmin() && hasSuperAdminGrant() && roleValue == 'super_admin')
+        || (!isMasterSuperAdmin() && !hasSuperAdminGrant() && roleValue == 'user');
+    }
+
+    // ------------------------------------------------------------------
+    // Validation Blueprint: UserProfile
+    // ------------------------------------------------------------------
+    function isValidUser(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'role',
+          'provider',
+          'createdAt',
+          'updatedAt',
+          'lastLoginAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'role',
+          'provider',
+          'createdAt',
+          'updatedAt',
+          'lastLoginAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && isValidEmail(data.email)
+        && data.photoURL is string
+        && data.photoURL.size() <= 1024
+        && (data.photoURL == '' || data.photoURL.matches('^https://.*$'))
+        && data.role is string
+        && data.role in ['user', 'super_admin', 'master_super_admin']
+        && data.provider is string
+        && data.provider == 'google.com'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.lastLoginAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // Validation Blueprint: SuperAdminRecord
+    // ------------------------------------------------------------------
+    function isValidSuperAdminDoc(data, emailId) {
+      return data.keys().hasAll([
+          'email',
+          'role',
+          'addedByUid',
+          'addedByEmail',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'email',
+          'role',
+          'addedByUid',
+          'addedByEmail',
+          'createdAt'
+        ])
+        && isValidLowerEmailId(data.email)
+        && data.email == emailId
+        && data.email != masterEmail()
+        && data.role is string
+        && data.role == 'super_admin'
+        && isValidId(data.addedByUid)
+        && data.addedByEmail is string
+        && data.addedByEmail == masterEmail()
+        && data.createdAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // /users/{userId} — Google user profiles (PII & role protected)
+    // ------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && (isOwner(userId) || isSuperAdmin());
+
+      allow list: if isSuperAdmin();
+
+      allow create: if isEmailVerified()
+        && isValidId(userId)
+        && isValidUser(incoming(), userId)
+        && isOwner(userId)
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().lastLoginAt == request.time
+        && matchesAllowedRoleForSelf(incoming().role);
+
+      allow update: if isEmailVerified()
+        && isValidId(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().provider == existing().provider
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().lastLoginAt == request.time
+        && (
+          // Self-update: sync profile fields and role strictly from verified backend state
+          (isOwner(userId)
+            && incoming().email == request.auth.token.email
+            && matchesAllowedRoleForSelf(incoming().role)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'email',
+              'photoURL',
+              'role',
+              'updatedAt',
+              'lastLoginAt'
+            ]))
+          // Master Super Admin can maintain non-owner profile metadata (never changing role/uid/createdAt)
+          || (isMasterSuperAdmin()
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'email',
+              'photoURL',
+              'updatedAt',
+              'lastLoginAt'
+            ]))
+          // Regular Super Admin can never modify Master Super Admin or alter any role
+          || (isSuperAdmin()
+            && !isProtectedMasterUserDoc(existing())
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'email',
+              'photoURL',
+              'updatedAt',
+              'lastLoginAt'
+            ]))
+        );
+
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // /super_admins/{emailId} — Managed strictly by Master Super Admin
+    // ------------------------------------------------------------------
+    match /super_admins/{emailId} {
+      allow get: if isEmailVerified()
+        && isValidLowerEmailId(emailId)
+        && (isMasterSuperAdmin() || tokenEmailLower() == emailId);
+
+      allow list: if isMasterSuperAdmin();
+
+      allow create: if isMasterSuperAdmin()
+        && isValidLowerEmailId(emailId)
+        && emailId != masterEmail()
+        && isValidSuperAdminDoc(incoming(), emailId)
+        && incoming().addedByUid == request.auth.uid
+        && incoming().addedByEmail == tokenEmailLower()
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isMasterSuperAdmin()
+        && isValidLowerEmailId(emailId)
+        && emailId != masterEmail();
+    }
+
+    // ------------------------------------------------------------------
+    // /admins/{adminId} — Legacy UID allowlist (read-only, untouched)
+    // ------------------------------------------------------------------
+    match /admins/{adminId} {
+      allow get: if isSignedIn()
+        && isValidId(adminId)
+        && (isOwner(adminId) || isSuperAdmin());
+
+      allow list: if isMasterSuperAdmin();
+
+      allow create, update, delete: if false;
+    }
+  }
+}

@@ -1,7 +1,9 @@
-import { memo } from 'react';
-import { ArrowLeft, Bike, Heart, Home, Moon, MonitorSmartphone, Store, Sun } from 'lucide-react';
+import { memo, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Bike, Heart, Home, Moon, MonitorSmartphone, Store, Sun, User } from 'lucide-react';
 import { t } from '../i18n';
 import { Language, RouteView } from '../types';
+import { AccountPanel, UserAvatar } from './AccountPanel';
+import { useAuth } from './AuthContext';
 import { BrandLogo } from './BrandLogo';
 
 interface HeaderNavProps {
@@ -32,6 +34,27 @@ export const HeaderNav = memo(function HeaderNav({
   highlightSaved = false,
 }: HeaderNavProps) {
   const dict = t(lang);
+  const { user, profile } = useAuth();
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!accountOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (accountRef.current && !accountRef.current.contains(e.target as Node)) {
+        setAccountOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAccountOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [accountOpen]);
 
   const isHome = route.page === 'home';
   const isElec = route.page === 'market' && route.market === 'electronics';
@@ -85,10 +108,7 @@ export const HeaderNav = memo(function HeaderNav({
           {/* Center Brand Logo (Home Button) */}
           <button
             type="button"
-            onClick={() => {
-              navigate({ page: 'home' });
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
+            onClick={() => navigate({ page: 'home' })}
             aria-label="Nagri Resale Home"
             title="Go to Home"
             className="flex flex-col items-center min-w-0 shrink cursor-pointer rounded-[10px] nr-btn-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange"
@@ -96,20 +116,55 @@ export const HeaderNav = memo(function HeaderNav({
             <BrandLogo className="h-8 min-[380px]:h-10 sm:h-12 w-auto" />
           </button>
 
-          {/* Right Saved Counter */}
-          <button
-            type="button"
-            onClick={() => navigate({ page: 'saved' })}
-            aria-label={`Saved items (${savedCount})`}
-            className={`min-h-[40px] sm:min-h-[44px] px-2.5 sm:px-3 rounded-full border inline-flex items-center gap-1 sm:gap-1.5 text-[12px] sm:text-[13px] font-semibold nr-btn-press shrink-0 cursor-pointer ${
-              highlightSaved
-                ? 'bg-brand-orange/20 border-brand-orange text-light-on-surface dark:text-dark-on-surface'
-                : 'bg-light-surface-container-low dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high'
-            }`}
-          >
-            <Heart className="w-[18px] h-[18px] sm:w-5 sm:h-5 text-brand-orange fill-brand-orange shrink-0" />
-            <span className="tabular-nums">{savedCount}</span>
-          </button>
+          {/* Right Controls: Saved Counter + Desktop Account Popover */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigate({ page: 'saved' })}
+              aria-label={`Saved items (${savedCount})`}
+              className={`min-h-[40px] sm:min-h-[44px] px-2.5 sm:px-3 rounded-full border inline-flex items-center gap-1 sm:gap-1.5 text-[12px] sm:text-[13px] font-semibold nr-btn-press shrink-0 cursor-pointer ${
+                highlightSaved
+                  ? 'bg-brand-orange/20 border-brand-orange text-light-on-surface dark:text-dark-on-surface'
+                  : 'bg-light-surface-container-low dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high'
+              }`}
+            >
+              <Heart className="w-[18px] h-[18px] sm:w-5 sm:h-5 text-brand-orange fill-brand-orange shrink-0" />
+              <span className="tabular-nums">{savedCount}</span>
+            </button>
+
+            <div ref={accountRef} className="relative hidden md:block">
+              <button
+                type="button"
+                onClick={() => setAccountOpen((prev) => !prev)}
+                aria-expanded={accountOpen}
+                aria-label={user ? 'Account menu' : 'Sign in with Google'}
+                className="w-11 h-11 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant inline-flex items-center justify-center hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high nr-btn-press shrink-0 cursor-pointer overflow-hidden"
+              >
+                {user ? (
+                  <UserAvatar
+                    photoURL={profile?.photoURL || user.photoURL}
+                    name={profile?.displayName || user.displayName}
+                    sizeClass="w-11 h-11"
+                  />
+                ) : (
+                  <User className="w-5 h-5 text-light-on-surface dark:text-dark-on-surface" />
+                )}
+              </button>
+
+              {accountOpen && (
+                <div
+                  role="dialog"
+                  aria-label="Account"
+                  className="absolute right-0 top-[calc(100%+8px)] z-50 w-[290px] rounded-[16px] bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-3 nr-fade-up"
+                >
+                  <AccountPanel
+                    isHi={lang === 'hi'}
+                    onAfterAction={() => setAccountOpen(false)}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </header>
 

@@ -11,6 +11,14 @@ export type RouteView =
   | { page: 'shops'; shopId?: string }
   | { page: 'admin' };
 
+export type MobileSheetType = 'categories' | 'profile' | null;
+
+export interface NavigateOptions {
+  replace?: boolean;
+}
+
+export type UserRole = 'master_super_admin' | 'super_admin' | 'user';
+
 export interface PartnerShop {
   id: string;
   name: string;
@@ -48,6 +56,7 @@ export interface ListingItem {
   checked: boolean;
   checkedNote?: string;
   photo: string;
+  photos?: string[];
   sold: boolean;
   problems?: string;
   reason?: string;

@@ -9,7 +9,17 @@ import { MarketPage } from './pages/MarketPage';
 import { PartnerShopsPage } from './pages/PartnerShopsPage';
 import { SavedItemsPage } from './pages/SavedItemsPage';
 import { SearchResultsPage } from './pages/SearchResultsPage';
-import { Language, ListingItem, PartnerShop, RouteView } from './types';
+import { Language, ListingItem, MobileSheetType, NavigateOptions, PartnerShop, RouteView } from './types';
+import {
+  getDocumentTitle,
+  HistoryEntryState,
+  initializeHistoryState,
+  isHistoryEntryState,
+  normalizeRoute,
+  routesEqual,
+  routeToUrl,
+  urlToRoute,
+} from './utils/router';
 
 // Lazy-load Admin panel so shoppers on low-RAM devices do not parse it upfront
 const AdminPage = lazy(() => import('./pages/AdminPage'));
@@ -65,9 +75,17 @@ export default function App() {
     return stored === 'hi' ? 'hi' : 'en';
   });
 
-  const [history, setHistory] = useState<RouteView[]>([{ page: 'home' }]);
-  const route = history[history.length - 1];
+  const [navState, setNavState] = useState<HistoryEntryState>(() => initializeHistoryState());
+  const route = navState.route;
+  const openSheet = navState.sheet;
+  const navStateRef = useRef<HistoryEntryState>(navState);
+  const pendingBackRef = useRef<boolean>(false);
+  const pendingBackTimerRef = useRef<number | null>(null);
   const mountedRef = useRef(false);
+
+  useEffect(() => {
+    navStateRef.current = navState;
+  }, [navState]);
 
   useEffect(() => {
     if (!mountedRef.current) return;
@@ -106,15 +124,252 @@ export default function App() {
     mountedRef.current = true;
   }, []);
 
-  const navigate = useCallback((next: RouteView) => {
-    setHistory((prev) => [...prev.slice(-20), next]);
-    window.scrollTo({ top: 0, behavior: 'auto' });
+  // Manage manual scroll restoration and single global popstate listener
+  useEffect(() => {
+    const prevScrollRestoration =
+      'scrollRestoration' in window.history ? window.history.scrollRestoration : undefined;
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+
+    const onPopState = (event: PopStateEvent) => {
+      pendingBackRef.current = false;
+      if (pendingBackTimerRef.current !== null) {
+        window.clearTimeout(pendingBackTimerRef.current);
+        pendingBackTimerRef.current = null;
+      }
+
+      const rawState: unknown = event.state;
+      const prevRoute = navStateRef.current.route;
+
+      if (isHistoryEntryState(rawState)) {
+        const nextEntry: HistoryEntryState = {
+          __nr: true,
+          idx: rawState.idx,
+          route: normalizeRoute(rawState.route),
+          sheet: rawState.sheet,
+          scrollY: typeof rawState.scrollY === 'number' ? rawState.scrollY : 0,
+        };
+        const routeChanged = !routesEqual(prevRoute, nextEntry.route);
+        navStateRef.current = nextEntry;
+        setNavState(nextEntry);
+
+        if (routeChanged) {
+          requestAnimationFrame(() => {
+            window.scrollTo({ top: nextEntry.scrollY, behavior: 'auto' });
+          });
+        }
+        return;
+      }
+
+      // External or untagged history entry: derive route safely from URL
+      const fallbackRoute = normalizeRoute(
+        urlToRoute(window.location.pathname, window.location.search)
+      );
+      const fallbackEntry: HistoryEntryState = {
+        __nr: true,
+        idx: 0,
+        route: fallbackRoute,
+        sheet: null,
+        scrollY: 0,
+      };
+      const routeChanged = !routesEqual(prevRoute, fallbackRoute);
+      window.history.replaceState(fallbackEntry, '', routeToUrl(fallbackRoute));
+      navStateRef.current = fallbackEntry;
+      setNavState(fallbackEntry);
+
+      if (routeChanged) {
+        requestAnimationFrame(() => {
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        });
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      if (pendingBackTimerRef.current !== null) {
+        window.clearTimeout(pendingBackTimerRef.current);
+        pendingBackTimerRef.current = null;
+      }
+      if (prevScrollRestoration !== undefined && 'scrollRestoration' in window.history) {
+        window.history.scrollRestoration = prevScrollRestoration;
+      }
+    };
   }, []);
 
-  const goBack = useCallback(() => {
-    setHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : [{ page: 'home' }]));
-    window.scrollTo({ top: 0, behavior: 'auto' });
+  const triggerHistoryBack = useCallback(() => {
+    if (pendingBackRef.current) return;
+    pendingBackRef.current = true;
+    if (pendingBackTimerRef.current !== null) {
+      window.clearTimeout(pendingBackTimerRef.current);
+    }
+    pendingBackTimerRef.current = window.setTimeout(() => {
+      pendingBackRef.current = false;
+      pendingBackTimerRef.current = null;
+    }, 300);
+    window.history.back();
   }, []);
+
+  const closeSheet = useCallback(() => {
+    const current = navStateRef.current;
+    if (current.sheet === null) return;
+
+    if (current.idx > 0) {
+      triggerHistoryBack();
+      return;
+    }
+
+    const closed: HistoryEntryState = {
+      __nr: true,
+      idx: 0,
+      route: current.route,
+      sheet: null,
+      scrollY: window.scrollY,
+    };
+    window.history.replaceState(closed, '', routeToUrl(current.route));
+    navStateRef.current = closed;
+    setNavState(closed);
+  }, [triggerHistoryBack]);
+
+  const handleOpenSheet = useCallback(
+    (sheet: Exclude<MobileSheetType, null>) => {
+      const current = navStateRef.current;
+      if (current.sheet === sheet) {
+        closeSheet();
+        return;
+      }
+
+      if (current.sheet !== null) {
+        // Switching between Categories and Profile sheets replaces the popup entry
+        // so one Back press closes the popup cleanly.
+        const switched: HistoryEntryState = {
+          __nr: true,
+          idx: current.idx,
+          route: current.route,
+          sheet,
+          scrollY: current.scrollY,
+        };
+        window.history.replaceState(switched, '', routeToUrl(current.route));
+        navStateRef.current = switched;
+        setNavState(switched);
+        return;
+      }
+
+      const savedScroll = window.scrollY;
+      window.history.replaceState(
+        { ...current, scrollY: savedScroll },
+        '',
+        routeToUrl(current.route)
+      );
+
+      const nextEntry: HistoryEntryState = {
+        __nr: true,
+        idx: current.idx + 1,
+        route: current.route,
+        sheet,
+        scrollY: savedScroll,
+      };
+      window.history.pushState(nextEntry, '', routeToUrl(current.route));
+      navStateRef.current = nextEntry;
+      setNavState(nextEntry);
+    },
+    [closeSheet]
+  );
+
+  const navigate = useCallback(
+    (nextRaw: RouteView, options?: NavigateOptions) => {
+      const next = normalizeRoute(nextRaw);
+      const current = navStateRef.current;
+      const sameRoute = routesEqual(current.route, next);
+
+      // Navigating while a bottom sheet is open:
+      // - Same route: pop the sheet entry and scroll smoothly to top.
+      // - Different route: replace the sheet entry so Back returns to the underlying
+      //   page instead of reopening the closed sheet.
+      if (current.sheet !== null) {
+        if (sameRoute) {
+          closeSheet();
+          if (!options?.replace) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+          return;
+        }
+        const replaced: HistoryEntryState = {
+          __nr: true,
+          idx: current.idx,
+          route: next,
+          sheet: null,
+          scrollY: 0,
+        };
+        window.history.replaceState(replaced, '', routeToUrl(next));
+        navStateRef.current = replaced;
+        setNavState(replaced);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        return;
+      }
+
+      // Same route with no open sheet: never push duplicate entries
+      if (sameRoute) {
+        if (!options?.replace) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        return;
+      }
+
+      if (options?.replace) {
+        const replaced: HistoryEntryState = {
+          __nr: true,
+          idx: current.idx,
+          route: next,
+          sheet: null,
+          scrollY: window.scrollY,
+        };
+        window.history.replaceState(replaced, '', routeToUrl(next));
+        navStateRef.current = replaced;
+        setNavState(replaced);
+        return;
+      }
+
+      // Save current scroll position before pushing the next page
+      window.history.replaceState(
+        { ...current, scrollY: window.scrollY },
+        '',
+        routeToUrl(current.route)
+      );
+
+      const nextEntry: HistoryEntryState = {
+        __nr: true,
+        idx: current.idx + 1,
+        route: next,
+        sheet: null,
+        scrollY: 0,
+      };
+      window.history.pushState(nextEntry, '', routeToUrl(next));
+      navStateRef.current = nextEntry;
+      setNavState(nextEntry);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    },
+    [closeSheet]
+  );
+
+  const goBack = useCallback(() => {
+    const current = navStateRef.current;
+    // Priority 1: close open modal/sheet first
+    if (current.sheet !== null) {
+      closeSheet();
+      return;
+    }
+    // Priority 2: navigate back through internal browser history
+    if (current.idx > 0) {
+      triggerHistoryBack();
+      return;
+    }
+    // Fallback when on a root entry with no prior internal history
+    if (current.route.page !== 'home') {
+      navigate({ page: 'home' }, { replace: true });
+    }
+  }, [closeSheet, navigate, triggerHistoryBack]);
 
   const handleToggleSave = useCallback((id: string) => {
     setSavedIds((prev) =>
@@ -138,6 +393,21 @@ export default function App() {
     setItems((prev) => prev.map((item) => (item.id === id ? { ...item, sold: !item.sold } : item)));
   }, []);
 
+  const handleUpdateItemImages = useCallback((id: string, photos: string[]) => {
+    const cleanPhotos = photos.filter(Boolean);
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              photo: cleanPhotos[0] || '',
+              photos: cleanPhotos.length > 0 ? cleanPhotos : undefined,
+            }
+          : item
+      )
+    );
+  }, []);
+
   const handleDeleteItem = useCallback((id: string) => {
     setItems((prev) => prev.filter((item) => item.id !== id));
     setSavedIds((prev) => prev.filter((savedId) => savedId !== id));
@@ -157,6 +427,18 @@ export default function App() {
     [activeItem, shops]
   );
 
+  const activeShop = useMemo(
+    () =>
+      route.page === 'shops' && route.shopId
+        ? shops.find((s) => s.id === route.shopId)
+        : undefined,
+    [route, shops]
+  );
+
+  useEffect(() => {
+    document.title = getDocumentTitle(route, activeItem?.name, activeShop?.name);
+  }, [route, activeItem?.name, activeShop?.name]);
+
   const pageKey =
     route.page === 'market'
       ? `market-${route.market}`
@@ -175,6 +457,7 @@ export default function App() {
             shops={shops}
             onAddItem={handleAddItem}
             onToggleSold={handleToggleSold}
+            onUpdateItemImages={handleUpdateItemImages}
             onDeleteItem={handleDeleteItem}
             onAddShop={handleAddShop}
             navigate={navigate}
@@ -285,6 +568,9 @@ export default function App() {
       <MobileBottomNav
         route={route}
         navigate={navigate}
+        openSheet={openSheet}
+        onOpenSheet={handleOpenSheet}
+        onCloseSheet={closeSheet}
         savedCount={savedIds.length}
         isDark={isDark}
         onToggleDark={handleToggleDark}

@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect } from 'react';
 import {
   Bike,
   Car,
@@ -23,19 +23,21 @@ import {
   X,
 } from 'lucide-react';
 import { buildWhatsAppUrl, CATEGORIES } from '../data/seed';
-import { Language, RouteView } from '../types';
+import { Language, MobileSheetType, RouteView } from '../types';
+import { AccountPanel } from './AccountPanel';
 
 interface MobileBottomNavProps {
   route: RouteView;
   navigate: (next: RouteView) => void;
+  openSheet: MobileSheetType;
+  onOpenSheet: (sheet: Exclude<MobileSheetType, null>) => void;
+  onCloseSheet: () => void;
   savedCount: number;
   isDark: boolean;
   onToggleDark: () => void;
   lang: Language;
   onToggleLang: () => void;
 }
-
-type SheetType = 'categories' | 'profile' | null;
 
 function SmallCatIcon({ iconKey }: { iconKey: string }) {
   const cls = 'w-4 h-4 shrink-0';
@@ -60,14 +62,15 @@ function SmallCatIcon({ iconKey }: { iconKey: string }) {
 export const MobileBottomNav = memo(function MobileBottomNav({
   route,
   navigate,
+  openSheet,
+  onOpenSheet,
+  onCloseSheet,
   savedCount,
   isDark,
   onToggleDark,
   lang,
   onToggleLang,
 }: MobileBottomNavProps) {
-  const [openSheet, setOpenSheet] = useState<SheetType>(null);
-
   const isHi = lang === 'hi';
   const labels = {
     home: isHi ? 'होम' : 'Home',
@@ -81,16 +84,11 @@ export const MobileBottomNav = memo(function MobileBottomNav({
   useEffect(() => {
     if (!openSheet) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpenSheet(null);
+      if (e.key === 'Escape') onCloseSheet();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [openSheet]);
-
-  // Close sheet when route changes
-  useEffect(() => {
-    setOpenSheet(null);
-  }, [route]);
+  }, [openSheet, onCloseSheet]);
 
   const activeTab: 'home' | 'categories' | 'favorites' | 'profile' | null =
     openSheet === 'categories'
@@ -108,17 +106,6 @@ export const MobileBottomNav = memo(function MobileBottomNav({
       : null;
 
   const goSafe = (next: RouteView) => {
-    setOpenSheet(null);
-    if (next.page === route.page) {
-      if (next.page === 'market' && route.page === 'market' && next.market === route.market) {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
-      }
-      if (next.page === 'home' || next.page === 'saved') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
-      }
-    }
     navigate(next);
   };
 
@@ -137,7 +124,7 @@ export const MobileBottomNav = memo(function MobileBottomNav({
           <button
             type="button"
             aria-label="Close menu"
-            onClick={() => setOpenSheet(null)}
+            onClick={onCloseSheet}
             className="absolute inset-0 bg-dark-navy/45 backdrop-blur-[2px] nr-backdrop-in cursor-pointer"
           />
 
@@ -154,7 +141,7 @@ export const MobileBottomNav = memo(function MobileBottomNav({
               </h2>
               <button
                 type="button"
-                onClick={() => setOpenSheet(null)}
+                onClick={onCloseSheet}
                 aria-label="Close"
                 className="w-9 h-9 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container inline-flex items-center justify-center text-light-on-surface dark:text-dark-on-surface nr-btn-press cursor-pointer"
               >
@@ -226,6 +213,8 @@ export const MobileBottomNav = memo(function MobileBottomNav({
               </div>
             ) : (
               <div className="flex flex-col gap-2">
+                <AccountPanel isHi={isHi} />
+
                 <button
                   type="button"
                   onClick={onToggleLang}
@@ -274,7 +263,7 @@ export const MobileBottomNav = memo(function MobileBottomNav({
                   href={sellUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => setOpenSheet(null)}
+                  onClick={onCloseSheet}
                   className="w-full min-h-[48px] px-3.5 rounded-[12px] bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-3 text-[14px] font-semibold text-light-on-surface dark:text-dark-on-surface nr-btn-press"
                 >
                   <span className="inline-flex items-center gap-2.5">
@@ -330,7 +319,7 @@ export const MobileBottomNav = memo(function MobileBottomNav({
         <button
           type="button"
           onClick={() =>
-            setOpenSheet((prev) => (prev === 'categories' ? null : 'categories'))
+            openSheet === 'categories' ? onCloseSheet() : onOpenSheet('categories')
           }
           aria-expanded={openSheet === 'categories'}
           className={`flex-1 min-w-0 h-[48px] rounded-[14px] flex flex-col items-center justify-center gap-0.5 nr-btn-press cursor-pointer transition-colors duration-150 ${
@@ -356,7 +345,7 @@ export const MobileBottomNav = memo(function MobileBottomNav({
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Sell an item on WhatsApp"
-          onClick={() => setOpenSheet(null)}
+          onClick={onCloseSheet}
           className="flex-1 min-w-0 h-[48px] rounded-[14px] flex flex-col items-center justify-center gap-0.5 nr-btn-press text-dark-navy"
         >
           <span className="w-7 h-7 rounded-full bg-brand-orange text-dark-navy inline-flex items-center justify-center shadow-sm">
@@ -405,7 +394,7 @@ export const MobileBottomNav = memo(function MobileBottomNav({
         <button
           type="button"
           onClick={() =>
-            setOpenSheet((prev) => (prev === 'profile' ? null : 'profile'))
+            openSheet === 'profile' ? onCloseSheet() : onOpenSheet('profile')
           }
           aria-expanded={openSheet === 'profile'}
           className={`flex-1 min-w-0 h-[48px] rounded-[14px] flex flex-col items-center justify-center gap-0.5 nr-btn-press cursor-pointer transition-colors duration-150 ${

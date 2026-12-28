@@ -1,0 +1,156 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Basic Google account profile for a signed-in Nagri Resale user. PII (email) is restricted strictly to the owner and authorized admins.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User's Google display name.",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email address (PII).",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "HTTPS URL of the user's Google profile picture, or empty string.",
+          "maxLength": 1024,
+          "pattern": "^(https://.*)?$"
+        },
+        "role": {
+          "type": "string",
+          "description": "Role strictly verified against backend rules: 'master_super_admin' (sarvagyamishra70@gmail.com only), 'super_admin' (authorized in /super_admins/{email} or /admins/{uid}), or 'user'.",
+          "enum": ["user", "super_admin", "master_super_admin"]
+        },
+        "provider": {
+          "type": "string",
+          "description": "Authentication provider identifier.",
+          "enum": ["google.com"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile was first created (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest profile update."
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest Google sign-in."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "photoURL",
+        "role",
+        "provider",
+        "createdAt",
+        "updatedAt",
+        "lastLoginAt"
+      ]
+    },
+    "SuperAdminRecord": {
+      "title": "SuperAdminRecord",
+      "description": "Authorized Super Admin Gmail entry managed exclusively by the permanent Master Super Admin (sarvagyamishra70@gmail.com).",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Lowercase authorized Gmail/email address matching the document ID.",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$"
+        },
+        "role": {
+          "type": "string",
+          "description": "Always 'super_admin'. Cannot grant 'master_super_admin'.",
+          "enum": ["super_admin"]
+        },
+        "addedByUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the Master Super Admin who added this record.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "addedByEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email of the Master Super Admin (sarvagyamishra70@gmail.com).",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the Super Admin was authorized."
+        }
+      },
+      "required": ["email", "role", "addedByUid", "addedByEmail", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Legacy server-managed UID admin allowlist record preserved for backwards compatibility. Never writable from client SDKs.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the authorized admin.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email of the authorized admin.",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when admin access was granted."
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Stores basic user account profile keyed by Firebase Auth UID. Roles are strictly verified by backend Firestore rules; PII restricted to owner and authorized admins."
+    },
+    "/super_admins/{emailId}": {
+      "schema": { "$ref": "#/entities/SuperAdminRecord" },
+      "description": "Authorized Super Admin Gmail allowlist. Only the permanent Master Super Admin (sarvagyamishra70@gmail.com) can list, add, or remove entries. Master Super Admin cannot be added, modified, or removed here."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Legacy UID admin allowlist preserved untouched for backwards compatibility. Read restricted to owner or admins; never writable from client SDKs."
+    }
+  }
+}

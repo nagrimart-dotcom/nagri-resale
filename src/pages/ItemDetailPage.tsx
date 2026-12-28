@@ -1,4 +1,4 @@
-import { FormEvent, memo, useMemo, useState } from 'react';
+import { FormEvent, memo, useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, Heart, MessageCircle, Store } from 'lucide-react';
 import { SafeImage } from '../components/SafeImage';
 import { buildWhatsAppUrl, formatINR } from '../data/seed';
@@ -24,7 +24,21 @@ export const ItemDetailPage = memo(function ItemDetailPage({
 }: ItemDetailPageProps) {
   const [offerValue, setOfferValue] = useState('');
   const [preparedOffer, setPreparedOffer] = useState<{ amount: number; url: string } | null>(null);
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
   const dict = t(lang);
+
+  const gallery = useMemo(() => {
+    if (item.photos && item.photos.length > 0) {
+      return item.photos.filter(Boolean);
+    }
+    return item.photo ? [item.photo] : [];
+  }, [item.photo, item.photos]);
+
+  useEffect(() => {
+    setActiveImageIdx(0);
+  }, [item.id]);
+
+  const activePhoto = gallery[activeImageIdx] || item.photo;
 
   const rows = useMemo<Array<[string, string | number]>>(() => {
     const specs = item.specs || {};
@@ -82,7 +96,7 @@ export const ItemDetailPage = memo(function ItemDetailPage({
         <div className="lg:col-span-6 lg:sticky lg:top-16 flex flex-col gap-3 min-w-0">
           <div className="rounded-[20px] bg-pure-white border border-light-outline-variant dark:border-dark-outline-variant p-4 sm:p-6 flex items-center justify-center aspect-[4/3] sm:aspect-auto sm:min-h-[340px] lg:min-h-[400px] max-h-[460px] relative overflow-hidden">
             <SafeImage
-              src={item.photo}
+              src={activePhoto}
               alt={item.name}
               category={item.category}
               priority={true}
@@ -94,6 +108,38 @@ export const ItemDetailPage = memo(function ItemDetailPage({
               </span>
             )}
           </div>
+
+          {gallery.length > 1 && (
+            <div
+              className="flex items-center gap-2 overflow-x-auto pb-1"
+              aria-label="Product photo gallery"
+            >
+              {gallery.map((photoUrl, idx) => {
+                const isActive = idx === activeImageIdx;
+                return (
+                  <button
+                    key={`${photoUrl}-${idx}`}
+                    type="button"
+                    onClick={() => setActiveImageIdx(idx)}
+                    aria-label={`View photo ${idx + 1} of ${gallery.length}`}
+                    aria-pressed={isActive}
+                    className={`w-16 h-16 sm:w-[72px] sm:h-[72px] shrink-0 rounded-[12px] bg-pure-white p-1 border-2 overflow-hidden cursor-pointer nr-btn-press ${
+                      isActive
+                        ? 'border-brand-orange'
+                        : 'border-light-outline-variant dark:border-dark-outline-variant hover:border-brand-navy/50'
+                    }`}
+                  >
+                    <SafeImage
+                      src={photoUrl}
+                      alt={`${item.name} photo ${idx + 1}`}
+                      category={item.category}
+                      className="w-full h-full object-contain"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* Checked by Nagri Resale Note */}
           {item.checked && (
