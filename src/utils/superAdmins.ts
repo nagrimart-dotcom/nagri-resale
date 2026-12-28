@@ -1,29 +1,21 @@
-import { User } from 'firebase/auth';
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  query,
-  serverTimestamp,
-  setDoc,
-  Timestamp,
-} from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { getSupabaseClient } from '../supabase';
 
 export const MASTER_SUPER_ADMIN_EMAIL = 'sarvagyamishra70@gmail.com';
 const LOWER_EMAIL_PATTERN = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/;
 const MAX_EMAIL_LENGTH = 254;
-const SUPER_ADMINS_COLLECTION = 'super_admins';
+const AUTHORIZED_ADMINS_TABLE = 'authorized_admins';
 
 export interface SuperAdminEntry {
   email: string;
   role: 'super_admin';
   addedByUid: string;
-  addedByEmail: string;
-  createdAt?: Timestamp | null;
+  createdAt: string | null;
+}
+
+export interface AuthUserRef {
+  uid: string;
+  email: string;
+  emailVerified: boolean;
 }
 
 export function normalizeAdminEmail(raw: string): string {
@@ -47,38 +39,50 @@ export function validateAdminEmail(raw: string): { email: string; error?: string
   return { email };
 }
 
-export async function fetchSuperAdmins(): Promise<SuperAdminEntry[]> {
-  try {
-    const q = query(collection(db, SUPER_ADMINS_COLLECTION), limit(100));
-    const snapshot = await getDocs(q);
-    const entries: SuperAdminEntry[] = [];
-    snapshot.forEach((docSnap) => {
-      const data = docSnap.data();
-      entries.push({
-        email: String(data.email || docSnap.id),
-        role: 'super_admin',
-        addedByUid: String(data.addedByUid || ''),
-        addedByEmail: String(data.addedByEmail || ''),
-        createdAt: data.createdAt instanceof Timestamp ? data.createdAt : null,
-      });
-    });
-    entries.sort((a, b) => a.email.localeCompare(b.email));
-    return entries;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, SUPER_ADMINS_COLLECTION);
+function formatAdminDbError(err: { code?: string; message?: string } | null | undefined): string {
+  const code = err?.code || '';
+  const msg = (err?.message || '').toLowerCase();
+  if (code === 'PGRST205' || msg.includes('could not find the table')) {
+    return 'The authorized_admins table is not created in Supabase yet. Run supabase-auth-setup.sql in your Supabase SQL Editor.';
   }
+  if (code === '23505' || msg.includes('duplicate key')) {
+    return 'This email is already an authorized Super Admin.';
+  }
+  if (code === '42501' || msg.includes('row-level security') || msg.includes('permission denied')) {
+    return 'Permission denied by Supabase security policies. Only the verified Master Super Admin – Owner can manage Super Admins.';
+  }
+  return err?.message || 'Could not update Super Admins. Please try again.';
+}
+
+export async function fetchSuperAdmins(): Promise<SuperAdminEntry[]> {
+  const client = getSupabaseClient();
+  const { data, error } = await client
+    .from(AUTHORIZED_ADMINS_TABLE)
+    .select('email, added_by, created_at')
+    .order('email', { ascending: true });
+
+  if (error) {
+    throw new Error(formatAdminDbError(error));
+  }
+
+  return (data || []).map((row) => ({
+    email: String(row.email || ''),
+    role: 'super_admin' as const,
+    addedByUid: String(row.added_by || ''),
+    createdAt: typeof row.created_at === 'string' ? row.created_at : null,
+  }));
 }
 
 export async function authorizeSuperAdmin(
   rawEmail: string,
-  currentUser: User
+  currentUser: AuthUserRef
 ): Promise<{ ok: true; entry: SuperAdminEntry } | { ok: false; error: string }> {
   const { email, error } = validateAdminEmail(rawEmail);
   if (error) {
     return { ok: false, error };
   }
 
-  const callerEmail = (currentUser.email || '').trim().toLowerCase();
+  const callerEmail = currentUser.email.trim().toLowerCase();
   if (!currentUser.emailVerified || callerEmail !== MASTER_SUPER_ADMIN_EMAIL) {
     return {
       ok: false,
@@ -86,47 +90,34 @@ export async function authorizeSuperAdmin(
     };
   }
 
-  const targetRef = doc(db, SUPER_ADMINS_COLLECTION, email);
-  const targetPath = `${SUPER_ADMINS_COLLECTION}/${email}`;
-
-  let existing;
-  try {
-    existing = await getDoc(targetRef);
-  } catch (err) {
-    handleFirestoreError(err, OperationType.GET, targetPath);
-  }
-
-  if (existing.exists()) {
-    return { ok: false, error: `${email} is already an authorized Super Admin.` };
-  }
-
-  try {
-    await setDoc(targetRef, {
+  const client = getSupabaseClient();
+  const { data, error: insertError } = await client
+    .from(AUTHORIZED_ADMINS_TABLE)
+    .insert({
       email,
-      role: 'super_admin',
-      addedByUid: currentUser.uid,
-      addedByEmail: callerEmail,
-      createdAt: serverTimestamp(),
-    });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.CREATE, targetPath);
+      added_by: currentUser.uid,
+    })
+    .select('email, added_by, created_at')
+    .single();
+
+  if (insertError || !data) {
+    return { ok: false, error: formatAdminDbError(insertError) };
   }
 
   return {
     ok: true,
     entry: {
-      email,
+      email: String(data.email),
       role: 'super_admin',
-      addedByUid: currentUser.uid,
-      addedByEmail: callerEmail,
-      createdAt: null,
+      addedByUid: String(data.added_by),
+      createdAt: typeof data.created_at === 'string' ? data.created_at : null,
     },
   };
 }
 
 export async function revokeSuperAdmin(
   rawEmail: string,
-  currentUser: User
+  currentUser: AuthUserRef
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const email = normalizeAdminEmail(rawEmail);
   if (email === MASTER_SUPER_ADMIN_EMAIL) {
@@ -136,7 +127,7 @@ export async function revokeSuperAdmin(
     };
   }
 
-  const callerEmail = (currentUser.email || '').trim().toLowerCase();
+  const callerEmail = currentUser.email.trim().toLowerCase();
   if (!currentUser.emailVerified || callerEmail !== MASTER_SUPER_ADMIN_EMAIL) {
     return {
       ok: false,
@@ -144,13 +135,14 @@ export async function revokeSuperAdmin(
     };
   }
 
-  const targetRef = doc(db, SUPER_ADMINS_COLLECTION, email);
-  const targetPath = `${SUPER_ADMINS_COLLECTION}/${email}`;
+  const client = getSupabaseClient();
+  const { error } = await client
+    .from(AUTHORIZED_ADMINS_TABLE)
+    .delete()
+    .eq('email', email);
 
-  try {
-    await deleteDoc(targetRef);
-  } catch (err) {
-    handleFirestoreError(err, OperationType.DELETE, targetPath);
+  if (error) {
+    return { ok: false, error: formatAdminDbError(error) };
   }
 
   return { ok: true };

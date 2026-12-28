@@ -1,6 +1,4 @@
-import { auth } from '../firebase';
 import {
-  checkFirebaseSupabaseRoleClaim,
   getSupabaseClient,
   isSupabaseConfigured,
   STORAGE_BUCKETS,
@@ -192,19 +190,8 @@ export function getPublicImageUrl(bucket: StorageBucketName, path: string): stri
   return data.publicUrl;
 }
 
-function formatStorageError(
-  rawMessage: string,
-  claimInfo?: { hasAuthenticatedRole: boolean; roleValue: string | null }
-): string {
+function formatStorageError(rawMessage: string): string {
   const lower = rawMessage.toLowerCase();
-
-  if (lower.includes('"alg"') || (lower.includes('algorithm') && lower.includes('not allowed'))) {
-    return 'Supabase rejected the Firebase RS256 ID token ("alg" header not allowed). Enable Firebase Third-Party Auth in Supabase Dashboard → Authentication → Sign In / Providers → Third-Party Auth with project ID "modern-ground-67jcg".';
-  }
-
-  if (lower.includes('role') && lower.includes('does not exist')) {
-    return 'Firebase token has an invalid Postgres role claim. Set custom claim role: "authenticated" (and use app_role for admin privileges).';
-  }
 
   if (
     lower.includes('row-level security') ||
@@ -212,10 +199,7 @@ function formatStorageError(
     lower.includes('accessdenied') ||
     lower.includes('permission denied')
   ) {
-    if (claimInfo && !claimInfo.hasAuthenticatedRole) {
-      return `Upload blocked by Supabase Storage security policies: your Firebase account token is missing the required custom claim role: "authenticated" (current: ${claimInfo.roleValue ?? 'none'}). Run the Firebase Admin claim script or Cloud Function and sign out/in again.`;
-    }
-    return 'Upload blocked by Supabase Storage security policies. Make sure Firebase Third-Party Auth ("modern-ground-67jcg") is enabled and supabase-storage-policies.sql has been applied.';
+    return 'Upload blocked by Supabase Storage security policies. Make sure you are signed in and supabase-auth-setup.sql + supabase-storage-policies.sql have been applied.';
   }
 
   if (lower.includes('bucket not found') || lower.includes('nosuchbucket')) {
@@ -243,22 +227,25 @@ export async function uploadImageToSupabase(params: {
     );
   }
 
-  const user = auth.currentUser;
-  if (!user) {
-    throw new Error('Please sign in with Google before uploading images.');
-  }
-
   const validationError = validateImageFile(file);
   if (validationError) {
     throw new Error(validationError);
   }
 
-  onProgress?.(10);
-  const claimInfo = await checkFirebaseSupabaseRoleClaim();
-  const path = buildObjectPath(file, user.uid, folder);
-
-  onProgress?.(35);
   const client = getSupabaseClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await client.auth.getUser();
+
+  if (authError || !user) {
+    throw new Error('Please sign in before uploading images.');
+  }
+
+  onProgress?.(15);
+  const path = buildObjectPath(file, user.id, folder);
+
+  onProgress?.(40);
   const { error } = await client.storage.from(bucket).upload(path, file, {
     cacheControl: '3600',
     upsert: false,
@@ -267,7 +254,7 @@ export async function uploadImageToSupabase(params: {
 
   if (error) {
     onProgress?.(0);
-    throw new Error(formatStorageError(error.message, claimInfo));
+    throw new Error(formatStorageError(error.message));
   }
 
   onProgress?.(100);
@@ -289,16 +276,19 @@ export async function deleteImageByUrl(url: string): Promise<{ deleted: boolean;
     return { deleted: false, error: 'Supabase Storage is not configured.' };
   }
 
-  const user = auth.currentUser;
-  if (!user) {
+  const client = getSupabaseClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await client.auth.getUser();
+
+  if (authError || !user) {
     return { deleted: false, error: 'Please sign in to delete uploaded images.' };
   }
 
-  const claimInfo = await checkFirebaseSupabaseRoleClaim();
-  const client = getSupabaseClient();
   const { error } = await client.storage.from(parsed.bucket).remove([parsed.path]);
   if (error) {
-    return { deleted: false, error: formatStorageError(error.message, claimInfo) };
+    return { deleted: false, error: formatStorageError(error.message) };
   }
 
   return { deleted: true };

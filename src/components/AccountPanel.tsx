@@ -1,4 +1,4 @@
-import { ChangeEvent, memo, useEffect, useRef, useState } from 'react';
+import { ChangeEvent, FormEvent, memo, useEffect, useRef, useState } from 'react';
 import { Camera, Loader2, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
 import { isSupabasePublicImageUrl, validateImageFile } from '../utils/storage';
 import { useAuth } from './AuthContext';
@@ -83,12 +83,21 @@ export const AccountPanel = memo(function AccountPanel({
     isMasterSuperAdmin,
     isAdmin,
     authError,
+    authNotice,
     signInWithGoogle,
+    signInWithEmail,
+    signUpWithEmail,
     logout,
     updateProfilePhoto,
     removeProfilePhoto,
+    clearAuthError,
+    clearAuthNotice,
   } = useAuth();
 
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [fullName, setFullName] = useState('');
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoProgress, setPhotoProgress] = useState(0);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -104,6 +113,23 @@ export const AccountPanel = memo(function AccountPanel({
   }
 
   if (!user) {
+    const fieldClass =
+      'min-h-[40px] px-3 rounded-[8px] bg-pure-white dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-[13px] text-light-on-surface dark:text-dark-on-surface w-full min-w-0 focus:outline-none focus:ring-2 focus:ring-brand-orange';
+
+    const handleEmailSubmit = async (e: FormEvent) => {
+      e.preventDefault();
+      const result =
+        authMode === 'signup'
+          ? await signUpWithEmail(emailInput, passwordInput, fullName)
+          : await signInWithEmail(emailInput, passwordInput);
+      if (result.ok) {
+        setPasswordInput('');
+        if (result.needsEmailConfirm) {
+          setAuthMode('login');
+        }
+      }
+    };
+
     return (
       <div className="p-3.5 rounded-[12px] bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2.5">
         <div className="flex flex-col gap-0.5">
@@ -113,7 +139,7 @@ export const AccountPanel = memo(function AccountPanel({
           <p className="text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
             {isHi
               ? 'सेव किए गए सामान और अकाउंट विवरण के लिए साइन इन करें।'
-              : 'Sign in with Google to manage your Nagri Resale account.'}
+              : 'Sign in to manage your Nagri Resale account.'}
           </p>
         </div>
 
@@ -140,6 +166,99 @@ export const AccountPanel = memo(function AccountPanel({
               : 'Continue with Google'}
           </span>
         </button>
+
+        <div className="flex items-center gap-2">
+          <span className="h-px flex-1 bg-light-outline-variant dark:bg-dark-outline-variant" />
+          <span className="text-[11px] font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            {isHi ? 'या ईमेल से' : 'or with email'}
+          </span>
+          <span className="h-px flex-1 bg-light-outline-variant dark:bg-dark-outline-variant" />
+        </div>
+
+        <form onSubmit={handleEmailSubmit} className="flex flex-col gap-2">
+          {authMode === 'signup' && (
+            <input
+              type="text"
+              autoComplete="name"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder={isHi ? 'पूरा नाम' : 'Full name'}
+              aria-label={isHi ? 'पूरा नाम' : 'Full name'}
+              className={fieldClass}
+            />
+          )}
+          <input
+            type="email"
+            required
+            autoComplete="email"
+            value={emailInput}
+            onChange={(e) => {
+              setEmailInput(e.target.value);
+              if (authError) clearAuthError();
+            }}
+            placeholder={isHi ? 'ईमेल पता' : 'Email address'}
+            aria-label={isHi ? 'ईमेल पता' : 'Email address'}
+            className={fieldClass}
+          />
+          <input
+            type="password"
+            required
+            autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
+            minLength={authMode === 'signup' ? 6 : undefined}
+            value={passwordInput}
+            onChange={(e) => {
+              setPasswordInput(e.target.value);
+              if (authError) clearAuthError();
+            }}
+            placeholder={isHi ? 'पासवर्ड' : 'Password'}
+            aria-label={isHi ? 'पासवर्ड' : 'Password'}
+            className={fieldClass}
+          />
+          <button
+            type="submit"
+            disabled={authLoading}
+            className="w-full min-h-[40px] px-3 rounded-[10px] bg-brand-navy text-pure-white text-[13px] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-60 nr-btn-press cursor-pointer"
+          >
+            {authLoading && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
+            <span>
+              {authMode === 'signup'
+                ? isHi
+                  ? 'अकाउंट बनाएं'
+                  : 'Create account'
+                : isHi
+                ? 'साइन इन करें'
+                : 'Sign in'}
+            </span>
+          </button>
+        </form>
+
+        <button
+          type="button"
+          disabled={authLoading}
+          onClick={() => {
+            clearAuthError();
+            clearAuthNotice();
+            setAuthMode((prev) => (prev === 'login' ? 'signup' : 'login'));
+          }}
+          className="text-[12px] font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface text-center cursor-pointer"
+        >
+          {authMode === 'signup'
+            ? isHi
+              ? 'पहले से अकाउंट है? साइन इन करें'
+              : 'Already have an account? Sign in'
+            : isHi
+            ? 'नया अकाउंट बनाएं'
+            : 'New here? Create an account'}
+        </button>
+
+        {authNotice && (
+          <p
+            role="status"
+            className="text-[12px] font-semibold text-success dark:text-emerald-400 leading-[17px] break-words"
+          >
+            {authNotice}
+          </p>
+        )}
 
         {authError && (
           <p

@@ -1,4 +1,3 @@
-import { auth } from '../firebase';
 import { getSupabaseClient, isSupabaseConfigured, STORAGE_BUCKETS } from '../supabase';
 import { CategoryRecord } from '../types';
 import {
@@ -69,7 +68,7 @@ function formatCategoryDbError(err: { code?: string; message?: string } | null |
     msg.includes('permission denied') ||
     msg.includes('unauthorized')
   ) {
-    return 'Permission denied by Supabase security policies. Make sure you are signed in as an authorized admin and Firebase Third-Party Auth + supabase-categories-setup.sql are configured.';
+    return 'Permission denied by Supabase security policies. Make sure you are signed in as an authorized admin and supabase-auth-setup.sql + supabase-categories-setup.sql are applied.';
   }
   if (code === '23514' || msg.includes('check constraint')) {
     return 'Invalid category details. Please check the name length, description length, and image URL.';
@@ -128,8 +127,12 @@ export async function createCategory(params: {
   imageFile: File;
   onProgress?: (percent: number) => void;
 }): Promise<CategoryRecord> {
-  const user = auth.currentUser;
-  if (!user) {
+  const client = getSupabaseClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await client.auth.getUser();
+  if (authError || !user) {
     throw new Error('Please sign in with an authorized admin account first.');
   }
 
@@ -151,14 +154,13 @@ export async function createCategory(params: {
     onProgress: params.onProgress,
   });
 
-  const client = getSupabaseClient();
   const { data, error } = await client
     .from(CATEGORIES_TABLE)
     .insert({
       name: validated.name,
       description: validated.description,
       image_url: uploaded.publicUrl,
-      created_by: user.uid,
+      created_by: user.id,
     })
     .select(CATEGORY_COLUMNS)
     .single();
@@ -179,8 +181,12 @@ export async function updateCategory(params: {
   newImageFile?: File | null;
   onProgress?: (percent: number) => void;
 }): Promise<CategoryRecord> {
-  const user = auth.currentUser;
-  if (!user) {
+  const client = getSupabaseClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await client.auth.getUser();
+  if (authError || !user) {
     throw new Error('Please sign in with an authorized admin account first.');
   }
 
@@ -205,7 +211,6 @@ export async function updateCategory(params: {
     newUploadedUrl = uploaded.publicUrl;
   }
 
-  const client = getSupabaseClient();
   const payload: {
     name: string;
     description: string | null;
@@ -253,12 +258,15 @@ export async function updateCategory(params: {
 }
 
 export async function deleteCategory(category: CategoryRecord): Promise<void> {
-  const user = auth.currentUser;
-  if (!user) {
+  const client = getSupabaseClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await client.auth.getUser();
+  if (authError || !user) {
     throw new Error('Please sign in with an authorized admin account first.');
   }
 
-  const client = getSupabaseClient();
   const { error } = await client.from(CATEGORIES_TABLE).delete().eq('id', category.id);
   if (error) {
     throw new Error(formatCategoryDbError(error));
