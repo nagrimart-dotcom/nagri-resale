@@ -118,9 +118,8 @@ export const ManageCategoriesSection = memo(function ManageCategoriesSection({
             <span>{error}</span>
             {tableMissing && (
               <span className="font-normal text-[12px] opacity-90">
-                Run <code>supabase-categories-setup.sql</code> in Supabase Dashboard → SQL Editor,
-                and make sure Firebase Third-Party Auth (<code>modern-ground-67jcg</code>) is
-                enabled.
+                Run <code>supabase-auth-setup.sql</code> and{' '}
+                <code>supabase-categories-setup.sql</code> in Supabase Dashboard → SQL Editor.
               </span>
             )}
           </div>

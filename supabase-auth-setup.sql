@@ -4,8 +4,8 @@
 -- Run this script in: Supabase Dashboard → SQL Editor → New Query
 --
 -- Safe to run multiple times (idempotent).
--- Removes any dependency on Firebase Auth; uses native Supabase auth.uid()
--- and verified auth.users rows for server-side authorization.
+-- Uses native Supabase auth.uid() and verified auth.users rows for
+-- server-side authorization.
 --
 -- Never expose Supabase Service Role / Secret keys in frontend code.
 -- =============================================================================
@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS public.authorized_admins (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
--- Drop old Firebase-specific policies if upgrading an existing database
+-- Drop existing policies before recreating (idempotent upgrade)
 DROP POLICY IF EXISTS "nr_authorized_admins_owner_select" ON public.authorized_admins;
 DROP POLICY IF EXISTS "nr_authorized_admins_owner_insert" ON public.authorized_admins;
 DROP POLICY IF EXISTS "nr_authorized_admins_owner_delete" ON public.authorized_admins;
@@ -137,7 +137,7 @@ USING (
   AND email <> 'sarvagyamishra70@gmail.com'
 );
 
--- 3. User profiles table (replaces Firestore users/{uid})
+-- 3. User profiles table
 CREATE TABLE IF NOT EXISTS public.profiles (
   id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   email text NOT NULL,
