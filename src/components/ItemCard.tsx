@@ -54,7 +54,7 @@ export const ItemCard = memo(function ItemCard({
           }}
           aria-label={isSaved ? `Remove ${item.name} from saved` : `Save ${item.name}`}
           aria-pressed={isSaved}
-          className="absolute top-2 right-2 z-10 w-11 h-11 sm:w-10 sm:h-10 rounded-full bg-light-surface-container-low/95 border border-light-outline-variant inline-flex items-center justify-center nr-btn-press cursor-pointer hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange"
+          className="absolute top-2 right-2 z-30 w-11 h-11 sm:w-10 sm:h-10 rounded-full bg-light-surface-container-low/95 border border-light-outline-variant inline-flex items-center justify-center nr-btn-press cursor-pointer hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange"
         >
           <Heart
             className={`w-5 h-5 transition-colors duration-150 ${

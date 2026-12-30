@@ -79,7 +79,7 @@ export const ManageCategoriesSection = memo(function ManageCategoriesSection({
             Manage Categories
           </h2>
           <p className="text-[13px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Dynamic categories loaded from Supabase and displayed live across Nagri Resale.
+            Dynamic categories loaded from Firebase and displayed live across Nagri Resale.
           </p>
         </div>
 
@@ -118,8 +118,7 @@ export const ManageCategoriesSection = memo(function ManageCategoriesSection({
             <span>{error}</span>
             {tableMissing && (
               <span className="font-normal text-[12px] opacity-90">
-                Run <code>supabase-auth-setup.sql</code> and{' '}
-                <code>supabase-categories-setup.sql</code> in Supabase Dashboard → SQL Editor.
+                Check your Firebase Firestore rules and configuration.
               </span>
             )}
           </div>
@@ -129,7 +128,7 @@ export const ManageCategoriesSection = memo(function ManageCategoriesSection({
       {loading && categories.length === 0 ? (
         <div className="py-8 flex items-center justify-center gap-2 text-[14px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
           <Loader2 className="w-5 h-5 animate-spin text-brand-orange" />
-          <span>Loading categories from Supabase...</span>
+          <span>Loading categories from Firebase...</span>
         </div>
       ) : categories.length === 0 ? (
         <div className="rounded-[14px] bg-light-surface-container-low dark:bg-dark-surface-container border border-dashed border-light-outline-variant dark:border-dark-outline-variant p-6 text-center flex flex-col items-center gap-2">
@@ -138,7 +137,7 @@ export const ManageCategoriesSection = memo(function ManageCategoriesSection({
           </p>
           <p className="text-[13px] text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-md">
             Click &ldquo;Add New Category&rdquo; to publish categories like Television, Furniture,
-            Washing Machine, Camera, or Gaming Console directly to Supabase.
+            Washing Machine, Camera, or Gaming Console directly to Firebase.
           </p>
         </div>
       ) : (
@@ -237,7 +236,7 @@ export const ManageCategoriesSection = memo(function ManageCategoriesSection({
                   Delete &ldquo;{confirmTarget.name}&rdquo;?
                 </h3>
                 <p className="text-[13px] leading-[19px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  This removes the category from Supabase and deletes its category image.
+                  This removes the category from Firebase and deletes its category image.
                 </p>
               </div>
             </div>

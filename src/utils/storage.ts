@@ -1,10 +1,24 @@
 import {
-  getSupabaseClient,
-  isSupabaseConfigured,
-  STORAGE_BUCKETS,
-  StorageBucketName,
-  supabaseUrl,
-} from '../supabase';
+  deleteObject,
+  getDownloadURL,
+  ref,
+  uploadBytesResumable,
+} from 'firebase/storage';
+import { auth, firebaseConfig, storage } from '../firebase';
+import { MarketType } from '../types';
+
+export const STORAGE_BUCKETS = {
+  vehicles: 'vehicle-images',
+  mobiles: 'mobile-images',
+  profiles: 'profile-images',
+  categories: 'categories',
+} as const;
+
+export type StorageBucketName = (typeof STORAGE_BUCKETS)[keyof typeof STORAGE_BUCKETS];
+
+export function getListingBucket(market: MarketType): StorageBucketName {
+  return market === 'vehicles' ? STORAGE_BUCKETS.vehicles : STORAGE_BUCKETS.mobiles;
+}
 
 export const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 export const MAX_LISTING_IMAGES = 8;
@@ -33,11 +47,6 @@ export interface UploadImageResult {
   publicUrl: string;
 }
 
-export interface ParsedSupabaseUrl {
-  bucket: StorageBucketName;
-  path: string;
-}
-
 export function validateImageFile(file: File): string | null {
   if (!ALLOWED_IMAGE_MIME_TYPES.has(file.type.toLowerCase())) {
     return `"${file.name}" is not a supported image format. Use JPG, PNG, WebP, GIF, or AVIF.`;
@@ -56,9 +65,7 @@ const CATEGORY_OPTIMIZE_SKIP_BYTES = 120 * 1024;
 const CATEGORY_OPTIMIZE_QUALITY = 0.82;
 
 /**
- * Compresses and resizes large category images in the browser (max 800px WebP/JPEG)
- * for faster mobile loading. Returns the original file if optimization is unsupported
- * or does not reduce file size.
+ * Compresses and resizes large category images in the browser for faster mobile loading.
  */
 export async function optimizeCategoryImage(file: File): Promise<File> {
   const mime = file.type.toLowerCase();
@@ -140,80 +147,58 @@ function sanitizeSegment(segment: string): string {
   return segment.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) || 'general';
 }
 
-function buildObjectPath(file: File, ownerUid: string, folder?: string): string {
+function buildObjectPath(
+  bucket: StorageBucketName,
+  file: File,
+  ownerUid: string,
+  folder?: string
+): string {
   const safeOwner = sanitizeSegment(ownerUid);
   const ext = getFileExtension(file);
   const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   if (folder) {
-    return `${safeOwner}/${sanitizeSegment(folder)}/${unique}.${ext}`;
+    return `${bucket}/${safeOwner}/${sanitizeSegment(folder)}/${unique}.${ext}`;
   }
-  return `${safeOwner}/${unique}.${ext}`;
+  return `${bucket}/${safeOwner}/${unique}.${ext}`;
 }
 
-export function isSupabasePublicImageUrl(url: string | null | undefined): boolean {
+export function isFirebaseStorageUrl(url: string | null | undefined): boolean {
   if (!url) return false;
-  return parseSupabasePublicUrl(url) !== null;
-}
-
-export function parseSupabasePublicUrl(url: string): ParsedSupabaseUrl | null {
   try {
     const parsed = new URL(url);
-    const marker = '/storage/v1/object/public/';
-    const idx = parsed.pathname.indexOf(marker);
-    if (idx === -1) return null;
-
-    if (supabaseUrl) {
-      const configuredOrigin = new URL(supabaseUrl).origin;
-      if (parsed.origin !== configuredOrigin) return null;
-    }
-
-    const remainder = parsed.pathname.slice(idx + marker.length);
-    const slashIdx = remainder.indexOf('/');
-    if (slashIdx <= 0) return null;
-
-    const bucket = remainder.slice(0, slashIdx) as StorageBucketName;
-    const validBuckets: string[] = Object.values(STORAGE_BUCKETS);
-    if (!validBuckets.includes(bucket)) return null;
-
-    const path = decodeURIComponent(remainder.slice(slashIdx + 1));
-    if (!path || path.includes('..')) return null;
-
-    return { bucket, path };
+    return (
+      parsed.hostname === 'firebasestorage.googleapis.com' ||
+      parsed.hostname === firebaseConfig.storageBucket ||
+      parsed.hostname.endsWith('.firebasestorage.app')
+    );
   } catch {
-    return null;
+    return false;
   }
 }
 
-export function getPublicImageUrl(bucket: StorageBucketName, path: string): string {
-  const client = getSupabaseClient();
-  const { data } = client.storage.from(bucket).getPublicUrl(path);
-  return data.publicUrl;
+function formatStorageError(error: unknown): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code)
+      : '';
+  const message = error instanceof Error ? error.message : String(error);
+
+  if (code === 'storage/unauthorized' || message.toLowerCase().includes('permission')) {
+    return 'Upload blocked by Firebase Storage rules. Make sure you are signed in and Firebase Storage rules allow uploads.';
+  }
+  if (code === 'storage/quota-exceeded') {
+    return 'Firebase Storage quota exceeded.';
+  }
+  if (code === 'storage/canceled') {
+    return 'Image upload was canceled.';
+  }
+  if (code === 'storage/bucket-not-found') {
+    return 'Firebase Storage bucket not found. Enable Storage in your Firebase console.';
+  }
+  return message || 'Image upload failed. Please try again.';
 }
 
-function formatStorageError(rawMessage: string): string {
-  const lower = rawMessage.toLowerCase();
-
-  if (
-    lower.includes('row-level security') ||
-    lower.includes('unauthorized') ||
-    lower.includes('accessdenied') ||
-    lower.includes('permission denied')
-  ) {
-    return 'Upload blocked by Supabase Storage security policies. Make sure you are signed in and supabase-auth-setup.sql + supabase-storage-policies.sql have been applied.';
-  }
-
-  if (lower.includes('bucket not found') || lower.includes('nosuchbucket')) {
-    return 'Storage bucket not found or inaccessible in Supabase. Make sure vehicle-images, mobile-images, profile-images, and categories exist and supabase-storage-policies.sql has been applied.';
-  }
-
-  if (lower.includes('payload too large') || lower.includes('exceeded the maximum')) {
-    return 'Image file is too large for the bucket size limit (max 5 MB).';
-  }
-
-  return rawMessage || 'Image upload failed. Please try again.';
-}
-
-export async function uploadImageToSupabase(params: {
+export async function uploadImageToFirebase(params: {
   file: File;
   bucket: StorageBucketName;
   folder?: string;
@@ -221,98 +206,89 @@ export async function uploadImageToSupabase(params: {
 }): Promise<UploadImageResult> {
   const { file, bucket, folder, onProgress } = params;
 
-  if (!isSupabaseConfigured()) {
-    throw new Error(
-      'Supabase Storage is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.'
-    );
-  }
-
   const validationError = validateImageFile(file);
   if (validationError) {
     throw new Error(validationError);
   }
 
-  const client = getSupabaseClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await client.auth.getUser();
-
-  if (authError || !user) {
-    throw new Error('Please sign in before uploading images.');
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Please sign in with Google before uploading images.');
   }
 
-  onProgress?.(15);
-  const path = buildObjectPath(file, user.id, folder);
+  const path = buildObjectPath(bucket, file, user.uid, folder);
+  const storageRef = ref(storage, path);
 
-  onProgress?.(40);
-  const { error } = await client.storage.from(bucket).upload(path, file, {
-    cacheControl: '3600',
-    upsert: false,
-    contentType: file.type || 'application/octet-stream',
-  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const task = uploadBytesResumable(storageRef, file, {
+        contentType: file.type || 'application/octet-stream',
+        cacheControl: 'public,max-age=3600',
+      });
 
-  if (error) {
+      task.on(
+        'state_changed',
+        (snapshot) => {
+          if (snapshot.totalBytes > 0) {
+            const pct = Math.min(99, Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100));
+            onProgress?.(pct);
+          }
+        },
+        (err) => reject(err),
+        () => resolve()
+      );
+    });
+
+    const publicUrl = await getDownloadURL(storageRef);
+    onProgress?.(100);
+    return { bucket, path, publicUrl };
+  } catch (err) {
     onProgress?.(0);
-    throw new Error(formatStorageError(error.message));
+    throw new Error(formatStorageError(err));
   }
-
-  onProgress?.(100);
-  const publicUrl = getPublicImageUrl(bucket, path);
-  return { bucket, path, publicUrl };
 }
 
 /**
- * Deletes an image from Supabase Storage when the user owns it or is an authorized admin.
- * Silently ignores non-Supabase URLs (e.g. legacy seeded item images).
+ * Deletes an image from Firebase Storage by download URL.
+ * Silently ignores non-Firebase URLs (e.g., bundled /assets/products/... photos).
  */
 export async function deleteImageByUrl(url: string): Promise<{ deleted: boolean; error?: string }> {
-  const parsed = parseSupabasePublicUrl(url);
-  if (!parsed) {
+  if (!isFirebaseStorageUrl(url)) {
     return { deleted: false };
   }
 
-  if (!isSupabaseConfigured()) {
-    return { deleted: false, error: 'Supabase Storage is not configured.' };
-  }
-
-  const client = getSupabaseClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await client.auth.getUser();
-
-  if (authError || !user) {
+  if (!auth.currentUser) {
     return { deleted: false, error: 'Please sign in to delete uploaded images.' };
   }
 
-  const { error } = await client.storage.from(parsed.bucket).remove([parsed.path]);
-  if (error) {
-    return { deleted: false, error: formatStorageError(error.message) };
+  try {
+    const fileRef = ref(storage, url);
+    await deleteObject(fileRef);
+    return { deleted: true };
+  } catch (err) {
+    return { deleted: false, error: formatStorageError(err) };
   }
-
-  return { deleted: true };
 }
 
 /**
  * Replaces an existing image by uploading the new file first, then removing the old
- * Supabase Storage object (best-effort) so a failed upload never leaves a broken image.
+ * Firebase Storage object (best-effort) so a failed upload never leaves a broken image.
  */
-export async function replaceImageInSupabase(params: {
+export async function replaceImageInFirebase(params: {
   oldUrl?: string;
   file: File;
   bucket: StorageBucketName;
   folder?: string;
   onProgress?: (percent: number) => void;
 }): Promise<UploadImageResult> {
-  const uploaded = await uploadImageToSupabase({
+  const uploaded = await uploadImageToFirebase({
     file: params.file,
     bucket: params.bucket,
     folder: params.folder,
     onProgress: params.onProgress,
   });
 
-  if (params.oldUrl && isSupabasePublicImageUrl(params.oldUrl)) {
+  if (params.oldUrl && isFirebaseStorageUrl(params.oldUrl)) {
     const deleteResult = await deleteImageByUrl(params.oldUrl);
     if (deleteResult.error) {
       console.warn('Could not remove replaced image:', deleteResult.error);

@@ -174,7 +174,7 @@ export const CategoryFormModal = memo(function CategoryFormModal({
               {isEdit ? 'Edit Category' : 'Add New Category'}
             </h2>
             <p className="text-[13px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
-              Saved directly to Supabase and shown live on the storefront.
+              Saved directly to Firebase and shown live on the storefront.
             </p>
           </div>
           <button
@@ -244,7 +244,7 @@ export const CategoryFormModal = memo(function CategoryFormModal({
                     ? `Selected: ${selectedFile.name}`
                     : isEdit
                     ? 'Leave empty to keep the current category image.'
-                    : 'JPG, PNG, WebP, GIF, or AVIF. Stored in Supabase bucket "categories".'}
+                    : 'JPG, PNG, WebP, GIF, or AVIF. Stored in Firebase Storage.'}
                 </p>
               </div>
             </div>

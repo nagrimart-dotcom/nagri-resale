@@ -8,24 +8,38 @@ import {
   useRef,
   useState,
 } from 'react';
-import { User } from '@supabase/supabase-js';
-import { getSupabaseClient, isSupabaseConfigured, STORAGE_BUCKETS } from '../supabase';
+import {
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  User as FirebaseUser,
+} from 'firebase/auth';
+import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { UserRole } from '../types';
 import {
   deleteImageByUrl,
-  isSupabasePublicImageUrl,
-  replaceImageInSupabase,
+  isFirebaseStorageUrl,
+  replaceImageInFirebase,
+  STORAGE_BUCKETS,
 } from '../utils/storage';
-import { MASTER_SUPER_ADMIN_EMAIL } from '../utils/superAdmins';
+import {
+  isBootstrappedAdminEmail,
+  MASTER_SUPER_ADMIN_EMAIL,
+  normalizeAdminEmail,
+} from '../utils/superAdmins';
 
 export { MASTER_SUPER_ADMIN_EMAIL };
 
 const MAX_DISPLAY_NAME = 120;
 const MAX_EMAIL = 254;
 const MAX_PHOTO_URL = 1024;
-const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const PROFILES_TABLE = 'profiles';
-const AUTHORIZED_ADMINS_TABLE = 'authorized_admins';
+const USERS_COLLECTION = 'users';
+const AUTHORIZED_ADMINS_COLLECTION = 'authorized_admins';
+
+const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export interface AppUser {
   uid: string;
@@ -45,10 +59,6 @@ export interface UserProfileRecord {
   provider: string;
 }
 
-export type AuthActionResult =
-  | { ok: true; needsEmailConfirm?: boolean }
-  | { ok: false; error: string };
-
 interface AuthContextValue {
   user: AppUser | null;
   profile: UserProfileRecord | null;
@@ -59,14 +69,7 @@ interface AuthContextValue {
   isMasterSuperAdmin: boolean;
   isAdmin: boolean;
   authError: string | null;
-  authNotice: string | null;
   signInWithGoogle: () => Promise<void>;
-  signInWithEmail: (email: string, password: string) => Promise<AuthActionResult>;
-  signUpWithEmail: (
-    email: string,
-    password: string,
-    fullName?: string
-  ) => Promise<AuthActionResult>;
   logout: () => Promise<void>;
   updateProfilePhoto: (
     file: File,
@@ -74,7 +77,6 @@ interface AuthContextValue {
   ) => Promise<{ ok: true; url: string } | { ok: false; error: string }>;
   removeProfilePhoto: () => Promise<{ ok: true } | { ok: false; error: string }>;
   clearAuthError: () => void;
-  clearAuthNotice: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -92,134 +94,69 @@ function sanitizePhotoUrl(url: unknown): string {
   return cleaned.length <= MAX_PHOTO_URL ? cleaned : '';
 }
 
-function mapSupabaseUser(sbUser: User): AppUser {
-  const metadata = (sbUser.user_metadata || {}) as Record<string, unknown>;
-  const appMeta = (sbUser.app_metadata || {}) as Record<string, unknown>;
-  const email = (sbUser.email || '').trim().slice(0, MAX_EMAIL);
-  const rawName = metadata.full_name || metadata.name || metadata.display_name;
-  const rawPhoto = metadata.avatar_url || metadata.picture;
-  const provider =
-    typeof appMeta.provider === 'string' && appMeta.provider
-      ? appMeta.provider
-      : 'email';
-
+function mapFirebaseUser(fbUser: FirebaseUser): AppUser {
+  const email = (fbUser.email || '').trim().slice(0, MAX_EMAIL);
+  const provider = fbUser.providerData?.[0]?.providerId || 'google.com';
   return {
-    uid: sbUser.id,
+    uid: fbUser.uid,
     email,
-    displayName: sanitizeDisplayName(rawName, email),
-    photoURL: sanitizePhotoUrl(rawPhoto),
-    emailVerified: Boolean(sbUser.email_confirmed_at),
+    displayName: sanitizeDisplayName(fbUser.displayName, email),
+    photoURL: sanitizePhotoUrl(fbUser.photoURL),
+    emailVerified: fbUser.emailVerified,
     provider,
   };
 }
 
-function formatSupabaseAuthError(error: unknown, mode: 'google' | 'email' | 'signup' | 'logout'): string {
-  const msg =
-    error instanceof Error
-      ? error.message
-      : typeof error === 'object' && error !== null && 'message' in error
-      ? String((error as { message?: unknown }).message)
+function formatFirebaseAuthError(error: unknown): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code)
       : '';
-  const lower = msg.toLowerCase();
+  const msg = error instanceof Error ? error.message : String(error);
 
-  if (
-    lower.includes('unsupported provider') ||
-    lower.includes('provider is not enabled') ||
-    lower.includes('validation_failed')
-  ) {
-    return 'Google Sign-In is not enabled in Supabase yet. Enable Google under Authentication → Providers → Google, or sign in with Email & Password below.';
+  if (code === 'auth/popup-closed-by-user') {
+    return 'Sign-in popup was closed before finishing. Please try again.';
   }
-  if (lower.includes('invalid login credentials') || lower.includes('invalid_credentials')) {
-    return 'Incorrect email or password. Please check and try again.';
+  if (code === 'auth/popup-blocked') {
+    return 'Popup was blocked by your browser. Please allow popups for this site and try again.';
   }
-  if (lower.includes('email not confirmed')) {
-    return 'Please confirm your email address from the link sent to your inbox before signing in.';
+  if (code === 'auth/cancelled-popup-request') {
+    return 'Another sign-in popup is already open.';
   }
-  if (lower.includes('user already registered') || lower.includes('already exists')) {
-    return 'An account already exists with this email. Try signing in instead.';
-  }
-  if (lower.includes('password should be at least') || lower.includes('weak password')) {
-    return 'Password must be at least 6 characters long.';
-  }
-  if (lower.includes('rate limit') || lower.includes('too many requests')) {
-    return 'Too many attempts. Please wait a moment and try again.';
-  }
-  if (lower.includes('network') || lower.includes('failed to fetch')) {
+  if (code === 'auth/network-request-failed') {
     return 'Network error. Please check your internet connection and try again.';
   }
-  if (lower.includes('not configured')) {
-    return 'Supabase is not configured. Please check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.';
+  if (code === 'auth/unauthorized-domain') {
+    return 'This domain is not authorized in Firebase Authentication. Add it under Firebase Console → Authentication → Settings → Authorized domains.';
   }
-  if (mode === 'google') {
-    return msg || 'Could not start Google sign-in. Please try again.';
-  }
-  if (mode === 'signup') {
-    return msg || 'Could not create your account. Please try again.';
-  }
-  if (mode === 'logout') {
-    return msg || 'Could not sign out. Please try again.';
-  }
-  return msg || 'Could not sign in. Please try again.';
+  return msg || 'Could not sign in with Google. Please try again.';
 }
 
-function isMissingRpcOrTableError(err: { code?: string; message?: string } | null | undefined): boolean {
-  if (!err) return false;
-  const code = err.code || '';
-  const msg = (err.message || '').toLowerCase();
-  return (
-    code === 'PGRST202' ||
-    code === 'PGRST205' ||
-    code === '42883' ||
-    code === '42P01' ||
-    msg.includes('could not find the function') ||
-    msg.includes('could not find the table')
-  );
-}
-
-/**
- * Authoritative role check via server-side Supabase RPC `nr_get_my_role()`.
- * If SQL setup has not been applied yet (PGRST202), falls back safely requiring
- * a verified email address before checking Master Super Admin / allowlist.
- */
 async function resolveUserRole(appUser: AppUser): Promise<UserRole> {
   if (!appUser.emailVerified || !appUser.email) {
     return 'user';
   }
 
-  const client = getSupabaseClient();
-
-  try {
-    const { data, error } = await client.rpc('nr_get_my_role');
-    if (!error && typeof data === 'string') {
-      if (data === 'master_super_admin' || data === 'super_admin' || data === 'user') {
-        return data;
-      }
-    }
-    if (error && !isMissingRpcOrTableError(error)) {
-      console.warn('Role RPC error:', error.message);
-      return 'user';
-    }
-  } catch (err) {
-    console.warn('Role RPC request failed:', err);
-  }
-
-  // Fallback strictly while supabase-auth-setup.sql has not been run yet.
-  const emailLower = appUser.email.trim().toLowerCase();
+  const emailLower = normalizeAdminEmail(appUser.email);
   if (emailLower === MASTER_SUPER_ADMIN_EMAIL) {
     return 'master_super_admin';
   }
+  if (isBootstrappedAdminEmail(emailLower)) {
+    return 'super_admin';
+  }
 
+  const docPath = `${AUTHORIZED_ADMINS_COLLECTION}/${emailLower}`;
   try {
-    const { data, error } = await client
-      .from(AUTHORIZED_ADMINS_TABLE)
-      .select('email')
-      .eq('email', emailLower)
-      .maybeSingle();
-    if (!error && data?.email) {
+    const snap = await getDoc(doc(db, AUTHORIZED_ADMINS_COLLECTION, emailLower));
+    if (snap.exists()) {
       return 'super_admin';
     }
-  } catch {
-    // Allowlist table may not exist yet; keep least-privilege role.
+  } catch (err) {
+    try {
+      handleFirestoreError(err, OperationType.GET, docPath);
+    } catch {
+      return 'user';
+    }
   }
 
   return 'user';
@@ -238,80 +175,44 @@ async function syncUserProfile(
     provider: appUser.provider,
   };
 
-  if (!appUser.email || !EMAIL_PATTERN.test(appUser.email)) {
+  if (!appUser.emailVerified || !appUser.email) {
     return fallbackProfile;
   }
 
-  const client = getSupabaseClient();
+  const docPath = `${USERS_COLLECTION}/${appUser.uid}`;
+  const userRef = doc(db, USERS_COLLECTION, appUser.uid);
 
   try {
-    const { data: existing, error: selectError } = await client
-      .from(PROFILES_TABLE)
-      .select('id, email, display_name, photo_url, role, provider')
-      .eq('id', appUser.uid)
-      .maybeSingle();
+    const snap = await getDoc(userRef);
 
-    if (selectError) {
-      if (!isMissingRpcOrTableError(selectError)) {
-        console.warn('Profile read warning:', selectError.message);
-      }
-      return fallbackProfile;
-    }
-
-    if (!existing) {
-      // Insert with least-privilege role='user' to satisfy RLS WITH CHECK.
-      const { error: insertError } = await client.from(PROFILES_TABLE).insert({
-        id: appUser.uid,
+    if (!snap.exists()) {
+      await setDoc(userRef, {
+        uid: appUser.uid,
+        displayName: appUser.displayName,
         email: appUser.email,
-        display_name: appUser.displayName,
-        photo_url: appUser.photoURL,
+        photoURL: appUser.photoURL,
         role: 'user',
         provider: appUser.provider,
+        createdAt: serverTimestamp(),
+        lastLoginAt: serverTimestamp(),
       });
-
-      if (insertError && insertError.code !== '23505') {
-        console.warn('Profile insert warning:', insertError.message);
-        return fallbackProfile;
-      }
-
-      if (resolvedRole !== 'user') {
-        // Trigger `trg_protect_profile_fields` recomputes authoritative role server-side.
-        await client
-          .from(PROFILES_TABLE)
-          .update({
-            role: resolvedRole,
-            last_login_at: new Date().toISOString(),
-          })
-          .eq('id', appUser.uid);
-      }
-
       return fallbackProfile;
     }
 
-    const existingPhoto =
-      typeof existing.photo_url === 'string' ? existing.photo_url : '';
-    const keepCustomPhoto = isSupabasePublicImageUrl(existingPhoto);
+    const data = snap.data();
+    const existingPhoto = typeof data.photoURL === 'string' ? data.photoURL : '';
+    const keepCustomPhoto = isFirebaseStorageUrl(existingPhoto);
     const effectivePhotoUrl = keepCustomPhoto ? existingPhoto : appUser.photoURL;
     const effectiveName =
-      typeof existing.display_name === 'string' && existing.display_name.trim()
-        ? existing.display_name.trim()
+      typeof data.displayName === 'string' && data.displayName.trim()
+        ? data.displayName.trim().slice(0, MAX_DISPLAY_NAME)
         : appUser.displayName;
 
-    const updates: Record<string, string> = {
-      last_login_at: new Date().toISOString(),
-    };
-    if (effectiveName !== existing.display_name) updates.display_name = effectiveName;
-    if (effectivePhotoUrl !== existingPhoto) updates.photo_url = effectivePhotoUrl;
-    if (existing.role !== resolvedRole) updates.role = resolvedRole;
-
-    const { error: updateError } = await client
-      .from(PROFILES_TABLE)
-      .update(updates)
-      .eq('id', appUser.uid);
-
-    if (updateError) {
-      console.warn('Profile update warning:', updateError.message);
-    }
+    await updateDoc(userRef, {
+      displayName: effectiveName,
+      photoURL: effectivePhotoUrl,
+      lastLoginAt: serverTimestamp(),
+    });
 
     return {
       uid: appUser.uid,
@@ -319,14 +220,14 @@ async function syncUserProfile(
       email: appUser.email,
       photoURL: effectivePhotoUrl,
       role: resolvedRole,
-      provider:
-        typeof existing.provider === 'string' && existing.provider
-          ? existing.provider
-          : appUser.provider,
+      provider: typeof data.provider === 'string' && data.provider ? data.provider : appUser.provider,
     };
   } catch (err) {
-    console.warn('Profile sync failed:', err);
-    return fallbackProfile;
+    try {
+      handleFirestoreError(err, OperationType.WRITE, docPath);
+    } catch {
+      return fallbackProfile;
+    }
   }
 }
 
@@ -338,15 +239,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authLoading, setAuthLoading] = useState(false);
   const [adminChecking, setAdminChecking] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   const syncedUidRef = useRef<string | null>(null);
   const activeAuthRequestRef = useRef(0);
 
-  const handleSupabaseUser = useCallback(async (sbUser: User | null) => {
+  const handleFirebaseUser = useCallback(async (fbUser: FirebaseUser | null) => {
     const requestId = ++activeAuthRequestRef.current;
 
-    if (!sbUser) {
+    if (!fbUser) {
       syncedUidRef.current = null;
       setUser(null);
       setProfile(null);
@@ -356,7 +256,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const mappedUser = mapSupabaseUser(sbUser);
+    const mappedUser = mapFirebaseUser(fbUser);
     setUser(mappedUser);
     setAuthReady(true);
     setAdminChecking(true);
@@ -366,8 +266,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       resolvedRole = await resolveUserRole(mappedUser);
       if (activeAuthRequestRef.current !== requestId) return;
       setRole(resolvedRole);
-    } catch (err) {
-      console.error('Role verification failed:', err);
+    } catch {
       if (activeAuthRequestRef.current !== requestId) return;
       setRole('user');
     } finally {
@@ -386,185 +285,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!isSupabaseConfigured()) {
-      setAuthReady(true);
-      return;
-    }
-
-    const client = getSupabaseClient();
-    let mounted = true;
-
-    void client.auth
-      .getSession()
-      .then(({ data: { session }, error }) => {
-        if (!mounted) return;
-        if (error) {
-          console.warn('Supabase session check failed:', error.message);
-          setAuthReady(true);
-          return;
-        }
-        void handleSupabaseUser(session?.user ?? null);
-      })
-      .catch((err) => {
-        console.warn('Supabase session error:', err);
-        if (mounted) setAuthReady(true);
-      });
-
-    const {
-      data: { subscription },
-    } = client.auth.onAuthStateChange((_event, session) => {
-      if (!mounted) return;
-      // Avoid blocking inside Supabase's auth callback tick.
-      window.setTimeout(() => {
-        if (!mounted) return;
-        void handleSupabaseUser(session?.user ?? null);
-      }, 0);
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      void handleFirebaseUser(fbUser);
     });
-
-    return () => {
-      mounted = false;
-      subscription.unsubscribe();
-    };
-  }, [handleSupabaseUser]);
+    return unsubscribe;
+  }, [handleFirebaseUser]);
 
   const signInWithGoogle = useCallback(async () => {
     setAuthError(null);
-    setAuthNotice(null);
     setAuthLoading(true);
     try {
-      const client = getSupabaseClient();
       syncedUidRef.current = null;
-      const { error } = await client.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: window.location.href,
-          queryParams: {
-            prompt: 'select_account',
-          },
-        },
-      });
-      if (error) {
-        setAuthError(formatSupabaseAuthError(error, 'google'));
-      }
+      await signInWithPopup(auth, googleProvider);
     } catch (error) {
-      setAuthError(formatSupabaseAuthError(error, 'google'));
+      setAuthError(formatFirebaseAuthError(error));
     } finally {
       setAuthLoading(false);
     }
   }, []);
 
-  const signInWithEmail = useCallback(
-    async (rawEmail: string, password: string): Promise<AuthActionResult> => {
-      const email = rawEmail.trim().toLowerCase();
-      if (!email || !EMAIL_PATTERN.test(email)) {
-        const error = 'Please enter a valid email address.';
-        setAuthError(error);
-        return { ok: false, error };
-      }
-      if (!password) {
-        const error = 'Please enter your password.';
-        setAuthError(error);
-        return { ok: false, error };
-      }
-
-      setAuthError(null);
-      setAuthNotice(null);
-      setAuthLoading(true);
-      try {
-        const client = getSupabaseClient();
-        syncedUidRef.current = null;
-        const { error } = await client.auth.signInWithPassword({ email, password });
-        if (error) {
-          const message = formatSupabaseAuthError(error, 'email');
-          setAuthError(message);
-          return { ok: false, error: message };
-        }
-        return { ok: true };
-      } catch (error) {
-        const message = formatSupabaseAuthError(error, 'email');
-        setAuthError(message);
-        return { ok: false, error: message };
-      } finally {
-        setAuthLoading(false);
-      }
-    },
-    []
-  );
-
-  const signUpWithEmail = useCallback(
-    async (
-      rawEmail: string,
-      password: string,
-      fullName?: string
-    ): Promise<AuthActionResult> => {
-      const email = rawEmail.trim().toLowerCase();
-      if (!email || !EMAIL_PATTERN.test(email)) {
-        const error = 'Please enter a valid email address.';
-        setAuthError(error);
-        return { ok: false, error };
-      }
-      if (password.length < 6) {
-        const error = 'Password must be at least 6 characters long.';
-        setAuthError(error);
-        return { ok: false, error };
-      }
-
-      setAuthError(null);
-      setAuthNotice(null);
-      setAuthLoading(true);
-      try {
-        const client = getSupabaseClient();
-        const trimmedName = (fullName || '').trim().slice(0, MAX_DISPLAY_NAME);
-        const { data, error } = await client.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: window.location.href,
-            data: trimmedName ? { full_name: trimmedName } : undefined,
-          },
-        });
-        if (error) {
-          const message = formatSupabaseAuthError(error, 'signup');
-          setAuthError(message);
-          return { ok: false, error: message };
-        }
-
-        if (!data.session) {
-          setAuthNotice(
-            'Account created. Check your email inbox to confirm your address before signing in.'
-          );
-          return { ok: true, needsEmailConfirm: true };
-        }
-
-        return { ok: true, needsEmailConfirm: false };
-      } catch (error) {
-        const message = formatSupabaseAuthError(error, 'signup');
-        setAuthError(message);
-        return { ok: false, error: message };
-      } finally {
-        setAuthLoading(false);
-      }
-    },
-    []
-  );
-
   const logout = useCallback(async () => {
     setAuthError(null);
-    setAuthNotice(null);
     setAuthLoading(true);
     try {
-      const client = getSupabaseClient();
       syncedUidRef.current = null;
-      const { error } = await client.auth.signOut();
-      if (error) {
-        setAuthError(formatSupabaseAuthError(error, 'logout'));
-        return;
-      }
+      await signOut(auth);
       setUser(null);
       setProfile(null);
       setRole('user');
     } catch (error) {
-      setAuthError(formatSupabaseAuthError(error, 'logout'));
+      setAuthError(formatFirebaseAuthError(error));
     } finally {
       setAuthLoading(false);
     }
@@ -572,10 +322,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const clearAuthError = useCallback(() => {
     setAuthError(null);
-  }, []);
-
-  const clearAuthNotice = useCallback(() => {
-    setAuthNotice(null);
   }, []);
 
   const updateProfilePhoto = useCallback(
@@ -590,8 +336,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const oldUrl = profile?.photoURL || '';
       let uploadedUrl = '';
       try {
-        const result = await replaceImageInSupabase({
-          oldUrl: isSupabasePublicImageUrl(oldUrl) ? oldUrl : undefined,
+        const result = await replaceImageInFirebase({
+          oldUrl: isFirebaseStorageUrl(oldUrl) ? oldUrl : undefined,
           file,
           bucket: STORAGE_BUCKETS.profiles,
           onProgress,
@@ -604,20 +350,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
       }
 
+      const docPath = `${USERS_COLLECTION}/${user.uid}`;
       try {
-        const client = getSupabaseClient();
-        const { error } = await client
-          .from(PROFILES_TABLE)
-          .update({
-            photo_url: uploadedUrl,
-            last_login_at: new Date().toISOString(),
-          })
-          .eq('id', user.uid);
-        if (error && !isMissingRpcOrTableError(error)) {
-          console.warn('Could not persist profile photo URL:', error.message);
-        }
+        await updateDoc(doc(db, USERS_COLLECTION, user.uid), {
+          photoURL: uploadedUrl,
+          lastLoginAt: serverTimestamp(),
+        });
       } catch (err) {
-        console.warn('Profile photo update warning:', err);
+        try {
+          handleFirestoreError(err, OperationType.UPDATE, docPath);
+        } catch {
+          console.warn('Could not persist profile photo URL in Firestore.');
+        }
       }
 
       setProfile((prev) =>
@@ -646,7 +390,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     const oldUrl = profile?.photoURL || '';
-    if (isSupabasePublicImageUrl(oldUrl)) {
+    if (isFirebaseStorageUrl(oldUrl)) {
       const del = await deleteImageByUrl(oldUrl);
       if (del.error) {
         return { ok: false, error: del.error };
@@ -654,20 +398,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     const fallbackPhoto = sanitizePhotoUrl(user.photoURL);
+    const docPath = `${USERS_COLLECTION}/${user.uid}`;
     try {
-      const client = getSupabaseClient();
-      const { error } = await client
-        .from(PROFILES_TABLE)
-        .update({
-          photo_url: fallbackPhoto,
-          last_login_at: new Date().toISOString(),
-        })
-        .eq('id', user.uid);
-      if (error && !isMissingRpcOrTableError(error)) {
-        console.warn('Could not clear profile photo URL:', error.message);
-      }
+      await updateDoc(doc(db, USERS_COLLECTION, user.uid), {
+        photoURL: fallbackPhoto,
+        lastLoginAt: serverTimestamp(),
+      });
     } catch (err) {
-      console.warn('Profile photo clear warning:', err);
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, docPath);
+      } catch {
+        console.warn('Could not clear profile photo URL in Firestore.');
+      }
     }
 
     setProfile((prev) => (prev ? { ...prev, photoURL: fallbackPhoto } : prev));
@@ -688,15 +430,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isMasterSuperAdmin,
       isAdmin,
       authError,
-      authNotice,
       signInWithGoogle,
-      signInWithEmail,
-      signUpWithEmail,
       logout,
       updateProfilePhoto,
       removeProfilePhoto,
       clearAuthError,
-      clearAuthNotice,
     }),
     [
       user,
@@ -708,15 +446,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isMasterSuperAdmin,
       isAdmin,
       authError,
-      authNotice,
       signInWithGoogle,
-      signInWithEmail,
-      signUpWithEmail,
       logout,
       updateProfilePhoto,
       removeProfilePhoto,
       clearAuthError,
-      clearAuthNotice,
     ]
   );
 

@@ -227,7 +227,7 @@ export const HomePage = memo(function HomePage({
         </div>
       </section>
 
-      {/* Dynamic Supabase Categories */}
+      {/* Dynamic Firebase Categories */}
       {dynamicCategories.length > 0 && (
         <section className="nr-container nr-safe-x pb-6 sm:pb-8">
           <div className="flex items-center justify-between gap-3 mb-3.5 sm:mb-4">

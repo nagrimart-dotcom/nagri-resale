@@ -24,7 +24,7 @@ import { ManageSuperAdminsSection } from '../components/ManageSuperAdminsSection
 import { formatINR } from '../data/seed';
 import { CategoryRecord, ListingItem, MarketType, PartnerShop, RouteView } from '../types';
 import { mergeCategoryNames } from '../utils/categories';
-import { deleteImageByUrl, isSupabasePublicImageUrl } from '../utils/storage';
+import { deleteImageByUrl, isFirebaseStorageUrl } from '../utils/storage';
 
 interface AdminPageProps {
   items: ListingItem[];
@@ -67,13 +67,9 @@ const AdminPage = memo(function AdminPage({
     isAdmin,
     authError,
     signInWithGoogle,
-    signInWithEmail,
     logout,
-    clearAuthError,
   } = useAuth();
   const { categories: dynamicCategories, upsertCategoryLocal } = useCategories();
-  const [adminEmail, setAdminEmail] = useState('');
-  const [adminPassword, setAdminPassword] = useState('');
   const [unlocked, setUnlocked] = useState(false);
   const [pin, setPin] = useState('');
   const [pinError, setPinError] = useState(false);
@@ -213,9 +209,9 @@ const AdminPage = memo(function AdminPage({
 
   const handleDeleteListing = (item: ListingItem) => {
     const urls = Array.from(new Set([...(item.photos || []), item.photo].filter(Boolean)));
-    const supabaseUrls = urls.filter((url) => isSupabasePublicImageUrl(url));
-    if (supabaseUrls.length > 0) {
-      void Promise.allSettled(supabaseUrls.map((url) => deleteImageByUrl(url)));
+    const firebaseUrls = urls.filter((url) => isFirebaseStorageUrl(url));
+    if (firebaseUrls.length > 0) {
+      void Promise.allSettled(firebaseUrls.map((url) => deleteImageByUrl(url)));
     }
     if (editingImagesItemId === item.id) {
       setEditingImagesItemId(null);
@@ -346,66 +342,6 @@ const AdminPage = memo(function AdminPage({
               )}
               <span>{authLoading ? 'Signing in...' : 'Continue with Google'}</span>
             </button>
-
-            <div className="flex items-center gap-2.5">
-              <span className="h-px flex-1 bg-light-outline-variant dark:bg-dark-outline-variant" />
-              <span className="text-[12px] font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                or sign in with email
-              </span>
-              <span className="h-px flex-1 bg-light-outline-variant dark:bg-dark-outline-variant" />
-            </div>
-
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const res = await signInWithEmail(adminEmail, adminPassword);
-                if (res.ok) {
-                  setAdminPassword('');
-                }
-              }}
-              className="flex flex-col gap-3"
-            >
-              <label className="flex flex-col gap-1">
-                <span className="text-[13px] font-semibold">Admin Email</span>
-                <input
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={adminEmail}
-                  onChange={(e) => {
-                    setAdminEmail(e.target.value);
-                    if (authError) clearAuthError();
-                  }}
-                  placeholder="name@gmail.com"
-                  className={inputClass}
-                />
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="text-[13px] font-semibold">Password</span>
-                <input
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  value={adminPassword}
-                  onChange={(e) => {
-                    setAdminPassword(e.target.value);
-                    if (authError) clearAuthError();
-                  }}
-                  placeholder="Enter password"
-                  className={inputClass}
-                />
-              </label>
-
-              <button
-                type="submit"
-                disabled={authLoading}
-                className="min-h-[48px] rounded-[10px] bg-brand-navy text-pure-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-60 nr-btn-press cursor-pointer"
-              >
-                {authLoading && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
-                <span>Sign in with Email</span>
-              </button>
-            </form>
 
             {authError && (
               <p

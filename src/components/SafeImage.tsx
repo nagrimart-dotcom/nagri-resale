@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bike, Car, Laptop, Monitor, Smartphone, Tablet, Tv } from 'lucide-react';
 
 interface SafeImageProps {
@@ -28,13 +28,33 @@ export const SafeImage = memo(function SafeImage({
   className = 'w-full h-full object-contain',
   priority = false,
 }: SafeImageProps) {
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete) {
+      if (img.naturalWidth > 0) {
+        setLoaded(true);
+        setFailed(false);
+      } else {
+        setFailed(true);
+      }
+      return;
+    }
     setLoaded(false);
     setFailed(false);
   }, [src]);
+
+  // Safety net: handle browsers where cached image finishes before React attaches listeners
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0 && !loaded) {
+      setLoaded(true);
+      setFailed(false);
+    }
+  }, [src, loaded]);
 
   if (!src || failed) {
     return (
@@ -47,6 +67,8 @@ export const SafeImage = memo(function SafeImage({
     );
   }
 
+  const isExternal = /^https?:\/\//i.test(src);
+
   return (
     <div className="relative w-full h-full flex items-center justify-center overflow-hidden">
       {!loaded && (
@@ -56,18 +78,20 @@ export const SafeImage = memo(function SafeImage({
         />
       )}
       <img
+        ref={imgRef}
         src={src}
         alt={alt}
         draggable={false}
-        referrerPolicy="no-referrer"
-        decoding="async"
+        referrerPolicy={isExternal ? 'no-referrer' : undefined}
+        decoding={priority ? 'sync' : 'auto'}
         loading={priority ? 'eager' : 'lazy'}
         fetchPriority={priority ? 'high' : 'auto'}
-        onLoad={() => setLoaded(true)}
+        onLoad={() => {
+          setLoaded(true);
+          setFailed(false);
+        }}
         onError={() => setFailed(true)}
-        className={`${className} transition-opacity duration-200 ease-out ${
-          loaded ? 'opacity-100' : 'opacity-0'
-        }`}
+        className={`${className} relative z-[1]`}
       />
     </div>
   );

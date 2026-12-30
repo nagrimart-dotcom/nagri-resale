@@ -213,7 +213,7 @@ export const MobileBottomNav = memo(function MobileBottomNav({
                   </div>
                 </div>
 
-                {/* Dynamic Supabase Categories */}
+                {/* Dynamic Firebase Categories */}
                 {dynamicCategories.length > 0 && (
                   <div className="flex flex-col gap-2">
                     <span className="text-[12px] font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant px-0.5">

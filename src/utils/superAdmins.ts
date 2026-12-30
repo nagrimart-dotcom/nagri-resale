@@ -1,9 +1,26 @@
-import { getSupabaseClient } from '../supabase';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+} from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from '../firebase';
 
 export const MASTER_SUPER_ADMIN_EMAIL = 'sarvagyamishra70@gmail.com';
+export const BOOTSTRAPPED_ADMIN_EMAILS: readonly string[] = [
+  MASTER_SUPER_ADMIN_EMAIL,
+  'nagrimart@gmail.com',
+];
+
 const LOWER_EMAIL_PATTERN = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/;
 const MAX_EMAIL_LENGTH = 254;
-const AUTHORIZED_ADMINS_TABLE = 'authorized_admins';
+const AUTHORIZED_ADMINS_COLLECTION = 'authorized_admins';
 
 export interface SuperAdminEntry {
   email: string;
@@ -20,6 +37,11 @@ export interface AuthUserRef {
 
 export function normalizeAdminEmail(raw: string): string {
   return raw.trim().toLowerCase();
+}
+
+export function isBootstrappedAdminEmail(email: string): boolean {
+  const lower = normalizeAdminEmail(email);
+  return BOOTSTRAPPED_ADMIN_EMAILS.includes(lower);
 }
 
 export function validateAdminEmail(raw: string): { email: string; error?: string } {
@@ -39,38 +61,41 @@ export function validateAdminEmail(raw: string): { email: string; error?: string
   return { email };
 }
 
-function formatAdminDbError(err: { code?: string; message?: string } | null | undefined): string {
-  const code = err?.code || '';
-  const msg = (err?.message || '').toLowerCase();
-  if (code === 'PGRST205' || msg.includes('could not find the table')) {
-    return 'The authorized_admins table is not created in Supabase yet. Run supabase-auth-setup.sql in your Supabase SQL Editor.';
+function timestampToIso(value: unknown): string | null {
+  if (value instanceof Timestamp) {
+    return value.toDate().toISOString();
   }
-  if (code === '23505' || msg.includes('duplicate key')) {
-    return 'This email is already an authorized Super Admin.';
+  if (typeof value === 'string') {
+    return value;
   }
-  if (code === '42501' || msg.includes('row-level security') || msg.includes('permission denied')) {
-    return 'Permission denied by Supabase security policies. Only the verified Master Super Admin – Owner can manage Super Admins.';
-  }
-  return err?.message || 'Could not update Super Admins. Please try again.';
+  return null;
 }
 
 export async function fetchSuperAdmins(): Promise<SuperAdminEntry[]> {
-  const client = getSupabaseClient();
-  const { data, error } = await client
-    .from(AUTHORIZED_ADMINS_TABLE)
-    .select('email, added_by, created_at')
-    .order('email', { ascending: true });
-
-  if (error) {
-    throw new Error(formatAdminDbError(error));
+  try {
+    const snap = await getDocs(
+      queryAdmins()
+    );
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        email: String(data.email || d.id),
+        role: 'super_admin' as const,
+        addedByUid: String(data.addedByUid || ''),
+        createdAt: timestampToIso(data.createdAt),
+      };
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, AUTHORIZED_ADMINS_COLLECTION);
   }
+}
 
-  return (data || []).map((row) => ({
-    email: String(row.email || ''),
-    role: 'super_admin' as const,
-    addedByUid: String(row.added_by || ''),
-    createdAt: typeof row.created_at === 'string' ? row.created_at : null,
-  }));
+function queryAdmins() {
+  return query(
+    collection(db, AUTHORIZED_ADMINS_COLLECTION),
+    orderBy('email', 'asc'),
+    limit(100)
+  );
 }
 
 export async function authorizeSuperAdmin(
@@ -82,7 +107,7 @@ export async function authorizeSuperAdmin(
     return { ok: false, error };
   }
 
-  const callerEmail = currentUser.email.trim().toLowerCase();
+  const callerEmail = normalizeAdminEmail(currentUser.email);
   if (!currentUser.emailVerified || callerEmail !== MASTER_SUPER_ADMIN_EMAIL) {
     return {
       ok: false,
@@ -90,29 +115,37 @@ export async function authorizeSuperAdmin(
     };
   }
 
-  const client = getSupabaseClient();
-  const { data, error: insertError } = await client
-    .from(AUTHORIZED_ADMINS_TABLE)
-    .insert({
+  const docPath = `${AUTHORIZED_ADMINS_COLLECTION}/${email}`;
+  try {
+    await setDoc(doc(db, AUTHORIZED_ADMINS_COLLECTION, email), {
       email,
-      added_by: currentUser.uid,
-    })
-    .select('email, added_by, created_at')
-    .single();
-
-  if (insertError || !data) {
-    return { ok: false, error: formatAdminDbError(insertError) };
-  }
-
-  return {
-    ok: true,
-    entry: {
-      email: String(data.email),
       role: 'super_admin',
-      addedByUid: String(data.added_by),
-      createdAt: typeof data.created_at === 'string' ? data.created_at : null,
-    },
-  };
+      addedByUid: currentUser.uid,
+      createdAt: serverTimestamp(),
+    });
+
+    return {
+      ok: true,
+      entry: {
+        email,
+        role: 'super_admin',
+        addedByUid: currentUser.uid,
+        createdAt: new Date().toISOString(),
+      },
+    };
+  } catch (err) {
+    try {
+      handleFirestoreError(err, OperationType.CREATE, docPath);
+    } catch (wrapped) {
+      return {
+        ok: false,
+        error:
+          wrapped instanceof Error && wrapped.message.includes('permission')
+            ? 'Permission denied by Firestore security rules. Only the verified Master Super Admin – Owner can manage Super Admins.'
+            : 'Could not authorize this email. It may already exist or you may lack permission.',
+      };
+    }
+  }
 }
 
 export async function revokeSuperAdmin(
@@ -127,7 +160,7 @@ export async function revokeSuperAdmin(
     };
   }
 
-  const callerEmail = currentUser.email.trim().toLowerCase();
+  const callerEmail = normalizeAdminEmail(currentUser.email);
   if (!currentUser.emailVerified || callerEmail !== MASTER_SUPER_ADMIN_EMAIL) {
     return {
       ok: false,
@@ -135,15 +168,18 @@ export async function revokeSuperAdmin(
     };
   }
 
-  const client = getSupabaseClient();
-  const { error } = await client
-    .from(AUTHORIZED_ADMINS_TABLE)
-    .delete()
-    .eq('email', email);
-
-  if (error) {
-    return { ok: false, error: formatAdminDbError(error) };
+  const docPath = `${AUTHORIZED_ADMINS_COLLECTION}/${email}`;
+  try {
+    await deleteDoc(doc(db, AUTHORIZED_ADMINS_COLLECTION, email));
+    return { ok: true };
+  } catch (err) {
+    try {
+      handleFirestoreError(err, OperationType.DELETE, docPath);
+    } catch {
+      return {
+        ok: false,
+        error: 'Permission denied or network error while removing Super Admin.',
+      };
+    }
   }
-
-  return { ok: true };
 }

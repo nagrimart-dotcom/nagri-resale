@@ -1,18 +1,30 @@
-import { getSupabaseClient, isSupabaseConfigured, STORAGE_BUCKETS } from '../supabase';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+} from 'firebase/firestore';
+import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { CategoryRecord } from '../types';
 import {
   deleteImageByUrl,
-  isSupabasePublicImageUrl,
+  isFirebaseStorageUrl,
   optimizeCategoryImage,
-  uploadImageToSupabase,
+  STORAGE_BUCKETS,
+  uploadImageToFirebase,
   validateImageFile,
 } from './storage';
 
-const CATEGORIES_TABLE = 'categories';
+const CATEGORIES_COLLECTION = 'categories';
 export const MAX_CATEGORY_NAME_LENGTH = 80;
 export const MAX_CATEGORY_DESCRIPTION_LENGTH = 300;
-
-const CATEGORY_COLUMNS = 'id, name, description, image_url, created_at, updated_at, created_by';
 
 export function isValidHttpsImageUrl(url: string | null | undefined): boolean {
   if (!url) return false;
@@ -52,28 +64,19 @@ export function validateCategoryInput(
   return { name, description: description ? description : null };
 }
 
-function formatCategoryDbError(err: { code?: string; message?: string } | null | undefined): string {
-  const code = err?.code || '';
-  const msg = (err?.message || '').toLowerCase();
+function makeCategoryId(): string {
+  const rand = Math.random().toString(36).replace(/[^a-z0-9]/g, '').slice(0, 8);
+  return `cat-${Date.now()}-${rand}`;
+}
 
-  if (code === 'PGRST205' || msg.includes('could not find the table') || msg.includes('relation "public.categories" does not exist')) {
-    return 'The categories table has not been created in Supabase yet. Run supabase-categories-setup.sql in your Supabase SQL Editor.';
+function timestampToIso(value: unknown): string {
+  if (value instanceof Timestamp) {
+    return value.toDate().toISOString();
   }
-  if (code === '23505' || msg.includes('duplicate key') || msg.includes('idx_categories_name_unique')) {
-    return 'A category with that name already exists.';
+  if (typeof value === 'string') {
+    return value;
   }
-  if (
-    code === '42501' ||
-    msg.includes('row-level security') ||
-    msg.includes('permission denied') ||
-    msg.includes('unauthorized')
-  ) {
-    return 'Permission denied by Supabase security policies. Make sure you are signed in as an authorized admin and supabase-auth-setup.sql + supabase-categories-setup.sql are applied.';
-  }
-  if (code === '23514' || msg.includes('check constraint')) {
-    return 'Invalid category details. Please check the name length, description length, and image URL.';
-  }
-  return err?.message || 'Could not complete category action. Please try again.';
+  return new Date().toISOString();
 }
 
 export async function fetchCategories(): Promise<{
@@ -81,43 +84,42 @@ export async function fetchCategories(): Promise<{
   error: string | null;
   tableMissing?: boolean;
 }> {
-  if (!isSupabaseConfigured()) {
-    return {
-      categories: [],
-      error: 'Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.',
-    };
-  }
-
   try {
-    const client = getSupabaseClient();
-    const { data, error } = await client
-      .from(CATEGORIES_TABLE)
-      .select(CATEGORY_COLUMNS)
-      .order('created_at', { ascending: true });
-
-    if (error) {
-      const missing =
-        error.code === 'PGRST205' ||
-        error.message.toLowerCase().includes('could not find the table');
-      return {
-        categories: [],
-        error: formatCategoryDbError(error),
-        tableMissing: missing,
-      };
-    }
-
-    const safeRows: CategoryRecord[] = (data || []).filter(
-      (row): row is CategoryRecord =>
-        Boolean(row && typeof row.id === 'string' && typeof row.name === 'string') &&
-        isValidHttpsImageUrl(row.image_url)
+    const q = query(
+      collection(db, CATEGORIES_COLLECTION),
+      orderBy('created_at', 'asc'),
+      limit(100)
     );
-
+    const snap = await getDocs(q);
+    const safeRows: CategoryRecord[] = [];
+    for (const d of snap.docs) {
+      const data = d.data();
+      const imageUrl = typeof data.image_url === 'string' ? data.image_url : '';
+      const name = typeof data.name === 'string' ? data.name : '';
+      if (!name || !isValidHttpsImageUrl(imageUrl)) continue;
+      safeRows.push({
+        id: d.id,
+        name,
+        description:
+          typeof data.description === 'string' && data.description.trim()
+            ? data.description.trim()
+            : null,
+        image_url: imageUrl,
+        created_at: timestampToIso(data.created_at),
+        updated_at: timestampToIso(data.updated_at),
+        created_by: typeof data.created_by === 'string' ? data.created_by : '',
+      });
+    }
     return { categories: safeRows, error: null };
   } catch (err) {
-    return {
-      categories: [],
-      error: err instanceof Error ? err.message : 'Could not load categories from Supabase.',
-    };
+    try {
+      handleFirestoreError(err, OperationType.LIST, CATEGORIES_COLLECTION);
+    } catch {
+      return {
+        categories: [],
+        error: 'Could not load categories from Firebase Firestore.',
+      };
+    }
   }
 }
 
@@ -127,12 +129,8 @@ export async function createCategory(params: {
   imageFile: File;
   onProgress?: (percent: number) => void;
 }): Promise<CategoryRecord> {
-  const client = getSupabaseClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await client.auth.getUser();
-  if (authError || !user) {
+  const user = auth.currentUser;
+  if (!user) {
     throw new Error('Please sign in with an authorized admin account first.');
   }
 
@@ -147,31 +145,41 @@ export async function createCategory(params: {
   }
 
   const optimizedFile = await optimizeCategoryImage(params.imageFile);
-  const uploaded = await uploadImageToSupabase({
+  const uploaded = await uploadImageToFirebase({
     file: optimizedFile,
     bucket: STORAGE_BUCKETS.categories,
     folder: 'items',
     onProgress: params.onProgress,
   });
 
-  const { data, error } = await client
-    .from(CATEGORIES_TABLE)
-    .insert({
-      name: validated.name,
-      description: validated.description,
-      image_url: uploaded.publicUrl,
-      created_by: user.id,
-    })
-    .select(CATEGORY_COLUMNS)
-    .single();
+  const id = makeCategoryId();
+  const docPath = `${CATEGORIES_COLLECTION}/${id}`;
+  const nowIso = new Date().toISOString();
 
-  if (error || !data) {
-    // Clean up the newly uploaded file if saving the database record fails
+  try {
+    await setDoc(doc(db, CATEGORIES_COLLECTION, id), {
+      id,
+      name: validated.name,
+      description: validated.description || '',
+      image_url: uploaded.publicUrl,
+      created_by: user.uid,
+      created_at: serverTimestamp(),
+      updated_at: serverTimestamp(),
+    });
+  } catch (err) {
     await deleteImageByUrl(uploaded.publicUrl).catch(() => {});
-    throw new Error(formatCategoryDbError(error));
+    handleFirestoreError(err, OperationType.CREATE, docPath);
   }
 
-  return data as CategoryRecord;
+  return {
+    id,
+    name: validated.name,
+    description: validated.description,
+    image_url: uploaded.publicUrl,
+    created_at: nowIso,
+    updated_at: nowIso,
+    created_by: user.uid,
+  };
 }
 
 export async function updateCategory(params: {
@@ -181,12 +189,8 @@ export async function updateCategory(params: {
   newImageFile?: File | null;
   onProgress?: (percent: number) => void;
 }): Promise<CategoryRecord> {
-  const client = getSupabaseClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await client.auth.getUser();
-  if (authError || !user) {
+  const user = auth.currentUser;
+  if (!user) {
     throw new Error('Please sign in with an authorized admin account first.');
   }
 
@@ -202,7 +206,7 @@ export async function updateCategory(params: {
       throw new Error(fileError);
     }
     const optimizedFile = await optimizeCategoryImage(params.newImageFile);
-    const uploaded = await uploadImageToSupabase({
+    const uploaded = await uploadImageToFirebase({
       file: optimizedFile,
       bucket: STORAGE_BUCKETS.categories,
       folder: 'items',
@@ -211,42 +215,28 @@ export async function updateCategory(params: {
     newUploadedUrl = uploaded.publicUrl;
   }
 
-  const payload: {
-    name: string;
-    description: string | null;
-    image_url?: string;
-    updated_at: string;
-  } = {
-    name: validated.name,
-    description: validated.description,
-    updated_at: new Date().toISOString(),
-  };
+  const nextImageUrl = newUploadedUrl || params.existing.image_url;
+  const docPath = `${CATEGORIES_COLLECTION}/${params.existing.id}`;
 
-  if (newUploadedUrl) {
-    payload.image_url = newUploadedUrl;
-  }
-
-  const { data, error } = await client
-    .from(CATEGORIES_TABLE)
-    .update(payload)
-    .eq('id', params.existing.id)
-    .select(CATEGORY_COLUMNS)
-    .single();
-
-  if (error || !data) {
-    // Keep old image untouched; remove only the newly uploaded file on failure
+  try {
+    await updateDoc(doc(db, CATEGORIES_COLLECTION, params.existing.id), {
+      name: validated.name,
+      description: validated.description || '',
+      image_url: nextImageUrl,
+      updated_at: serverTimestamp(),
+    });
+  } catch (err) {
     if (newUploadedUrl) {
       await deleteImageByUrl(newUploadedUrl).catch(() => {});
     }
-    throw new Error(formatCategoryDbError(error));
+    handleFirestoreError(err, OperationType.UPDATE, docPath);
   }
 
-  // Delete the old image only after the new image uploaded AND the DB update succeeded
   if (
     newUploadedUrl &&
     params.existing.image_url &&
     params.existing.image_url !== newUploadedUrl &&
-    isSupabasePublicImageUrl(params.existing.image_url)
+    isFirebaseStorageUrl(params.existing.image_url)
   ) {
     const removed = await deleteImageByUrl(params.existing.image_url);
     if (removed.error) {
@@ -254,26 +244,29 @@ export async function updateCategory(params: {
     }
   }
 
-  return data as CategoryRecord;
+  return {
+    ...params.existing,
+    name: validated.name,
+    description: validated.description,
+    image_url: nextImageUrl,
+    updated_at: new Date().toISOString(),
+  };
 }
 
 export async function deleteCategory(category: CategoryRecord): Promise<void> {
-  const client = getSupabaseClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await client.auth.getUser();
-  if (authError || !user) {
+  const user = auth.currentUser;
+  if (!user) {
     throw new Error('Please sign in with an authorized admin account first.');
   }
 
-  const { error } = await client.from(CATEGORIES_TABLE).delete().eq('id', category.id);
-  if (error) {
-    throw new Error(formatCategoryDbError(error));
+  const docPath = `${CATEGORIES_COLLECTION}/${category.id}`;
+  try {
+    await deleteDoc(doc(db, CATEGORIES_COLLECTION, category.id));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, docPath);
   }
 
-  // Best-effort storage cleanup after database row deletion succeeds
-  if (category.image_url && isSupabasePublicImageUrl(category.image_url)) {
+  if (category.image_url && isFirebaseStorageUrl(category.image_url)) {
     const removed = await deleteImageByUrl(category.image_url);
     if (removed.error) {
       console.warn('Category image could not be removed from storage:', removed.error);

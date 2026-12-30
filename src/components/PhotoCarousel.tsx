@@ -269,13 +269,13 @@ export const PhotoCarousel = memo(function PhotoCarousel({
 
   return (
     <div
-      className="relative w-full h-full select-none group/carousel"
+      className="relative w-full h-full select-none group/carousel isolate overflow-hidden"
       onKeyDown={handleKeyDown}
       role="region"
       aria-roledescription="carousel"
       aria-label={`${alt} photo gallery`}
     >
-      {/* Scrollable Snap Track */}
+      {/* Scrollable Snap Track (isolated at z-0 so photo z-index never covers controls) */}
       <div
         ref={trackRef}
         onScroll={handleScroll}
@@ -285,21 +285,26 @@ export const PhotoCarousel = memo(function PhotoCarousel({
         onPointerCancel={finishDrag}
         onPointerLeave={finishDrag}
         onClick={handleSlideClick}
-        className={`w-full h-full flex overflow-x-auto snap-x snap-mandatory overscroll-x-contain nr-no-scrollbar scroll-smooth ${
+        className={`relative z-0 w-full h-full flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory overscroll-x-contain nr-no-scrollbar ${
           onPhotoClick ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'
         }`}
       >
         {photos.map((src, idx) => (
           <div
             key={`${src}-${idx}`}
-            className={`w-full h-full shrink-0 snap-center snap-always flex items-center justify-center ${slidePaddingClassName}`}
+            className={`w-full min-w-full h-full flex-none snap-center snap-always flex items-center justify-center overflow-hidden ${slidePaddingClassName}`}
             aria-label={`Photo ${idx + 1} of ${photos.length}`}
           >
             <SafeImage
               src={src}
               alt={`${alt} — photo ${idx + 1}`}
               category={category}
-              priority={priority && idx === 0}
+              priority={
+                isDetail ||
+                idx === currentIndex ||
+                idx === (currentIndex + 1) % photos.length ||
+                (priority && idx === 0)
+              }
               className={imageClassName}
             />
           </div>
@@ -311,8 +316,10 @@ export const PhotoCarousel = memo(function PhotoCarousel({
         type="button"
         onClick={handlePrev}
         aria-label={`Previous photo for ${alt}`}
-        className={`absolute left-2 top-1/2 -translate-y-1/2 ${arrowSizeClass} rounded-full bg-dark-navy/65 hover:bg-dark-navy/85 text-pure-white inline-flex items-center justify-center backdrop-blur-[2px] shadow-sm transition-opacity duration-150 cursor-pointer nr-btn-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange ${
-          isDetail ? 'opacity-90' : 'opacity-80 sm:opacity-0 sm:group-hover/carousel:opacity-100 focus-visible:opacity-100'
+        className={`absolute left-2 top-1/2 -translate-y-1/2 z-20 ${arrowSizeClass} rounded-full bg-dark-navy/75 hover:bg-dark-navy/95 text-pure-white inline-flex items-center justify-center backdrop-blur-[2px] shadow-md transition-opacity duration-150 cursor-pointer nr-btn-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange ${
+          isDetail
+            ? 'opacity-95'
+            : 'opacity-90 sm:opacity-0 sm:group-hover/carousel:opacity-100 focus-visible:opacity-100'
         }`}
       >
         <ChevronLeft className={iconSizeClass} />
@@ -323,8 +330,10 @@ export const PhotoCarousel = memo(function PhotoCarousel({
         type="button"
         onClick={handleNext}
         aria-label={`Next photo for ${alt}`}
-        className={`absolute right-2 top-1/2 -translate-y-1/2 ${arrowSizeClass} rounded-full bg-dark-navy/65 hover:bg-dark-navy/85 text-pure-white inline-flex items-center justify-center backdrop-blur-[2px] shadow-sm transition-opacity duration-150 cursor-pointer nr-btn-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange ${
-          isDetail ? 'opacity-90' : 'opacity-80 sm:opacity-0 sm:group-hover/carousel:opacity-100 focus-visible:opacity-100'
+        className={`absolute right-2 top-1/2 -translate-y-1/2 z-20 ${arrowSizeClass} rounded-full bg-dark-navy/75 hover:bg-dark-navy/95 text-pure-white inline-flex items-center justify-center backdrop-blur-[2px] shadow-md transition-opacity duration-150 cursor-pointer nr-btn-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange ${
+          isDetail
+            ? 'opacity-95'
+            : 'opacity-90 sm:opacity-0 sm:group-hover/carousel:opacity-100 focus-visible:opacity-100'
         }`}
       >
         <ChevronRight className={iconSizeClass} />
@@ -332,7 +341,7 @@ export const PhotoCarousel = memo(function PhotoCarousel({
 
       {/* Photo Counter Badge (Detail view or subtle badge on card) */}
       <span
-        className={`pointer-events-none absolute rounded-full bg-dark-navy/70 text-pure-white font-semibold tabular-nums backdrop-blur-[2px] ${
+        className={`pointer-events-none absolute z-20 rounded-full bg-dark-navy/75 text-pure-white font-semibold tabular-nums backdrop-blur-[2px] shadow-sm ${
           isDetail
             ? 'bottom-3 right-3 px-2.5 py-1 text-[12px]'
             : 'top-2 left-2 px-2 py-0.5 text-[11px]'
@@ -343,7 +352,7 @@ export const PhotoCarousel = memo(function PhotoCarousel({
 
       {/* Pagination Dots */}
       <div
-        className={`absolute left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 rounded-full bg-dark-navy/45 backdrop-blur-[2px] ${
+        className={`absolute left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1.5 rounded-full bg-dark-navy/55 backdrop-blur-[2px] shadow-sm ${
           isDetail ? 'bottom-3 px-2.5 py-1.5' : 'bottom-2 px-2 py-1'
         }`}
         aria-label="Choose photo"

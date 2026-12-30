@@ -67,14 +67,24 @@ export default function App() {
           photos: item.photos && item.photos.length > 0 ? item.photos : fallback.photos,
         };
       }
-      if (item.id === 'maruti-ciaz-delta-2017' && item.specs?.fuel === 'Ask on WhatsApp') {
-        return {
-          ...item,
-          specs: {
-            ...item.specs,
-            fuel: 'Diesel',
-          },
-        };
+      if (item.id === 'maruti-ciaz-delta-2017') {
+        const hasLegacyHeavyPhotos =
+          item.photo?.includes('/assets/aistudio/10003555') ||
+          item.photos?.some((p) => p.includes('/assets/aistudio/10003555'));
+        const needsFuelUpdate = item.specs?.fuel === 'Ask on WhatsApp';
+        if (hasLegacyHeavyPhotos || needsFuelUpdate) {
+          return {
+            ...item,
+            photo: hasLegacyHeavyPhotos && fallback ? fallback.photo : item.photo,
+            photos: hasLegacyHeavyPhotos && fallback ? fallback.photos : item.photos,
+            specs: needsFuelUpdate
+              ? {
+                  ...item.specs,
+                  fuel: 'Diesel',
+                }
+              : item.specs,
+          };
+        }
       }
       return item;
     });

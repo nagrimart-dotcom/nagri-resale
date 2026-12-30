@@ -137,6 +137,7 @@ export const ItemDetailPage = memo(function ItemDetailPage({
                       src={photoUrl}
                       alt={`${item.name} photo ${idx + 1}`}
                       category={item.category}
+                      priority={true}
                       className="w-full h-full object-contain"
                     />
                   </button>

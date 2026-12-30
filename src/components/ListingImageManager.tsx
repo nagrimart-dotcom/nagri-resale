@@ -1,13 +1,13 @@
 import { ChangeEvent, memo, useEffect, useRef, useState } from 'react';
 import { Loader2, RefreshCw, Trash2, Upload } from 'lucide-react';
-import { getListingBucket } from '../supabase';
 import { MarketType } from '../types';
 import {
   deleteImageByUrl,
-  isSupabasePublicImageUrl,
+  getListingBucket,
+  isFirebaseStorageUrl,
   MAX_LISTING_IMAGES,
-  replaceImageInSupabase,
-  uploadImageToSupabase,
+  replaceImageInFirebase,
+  uploadImageToFirebase,
   validateImageFile,
 } from '../utils/storage';
 
@@ -134,7 +134,7 @@ export const ListingImageManager = memo(function ListingImageManager({
       );
 
       try {
-        const result = await uploadImageToSupabase({
+        const result = await uploadImageToFirebase({
           file: item.file,
           bucket,
           folder: listingId,
@@ -190,7 +190,7 @@ export const ListingImageManager = memo(function ListingImageManager({
     setReplaceProgress(1);
 
     try {
-      const result = await replaceImageInSupabase({
+      const result = await replaceImageInFirebase({
         oldUrl: targetUrl,
         file,
         bucket,
@@ -211,7 +211,7 @@ export const ListingImageManager = memo(function ListingImageManager({
     setBusyUrl(targetUrl);
 
     try {
-      if (isSupabasePublicImageUrl(targetUrl)) {
+      if (isFirebaseStorageUrl(targetUrl)) {
         const res = await deleteImageByUrl(targetUrl);
         if (res.error) {
           setErrorMsg(res.error);
