@@ -1,6 +1,6 @@
 import { ListingItem, MarketType, PartnerShop } from '../types';
 
-export const WHATSAPP_NUMBER = '919876543210';
+export const WHATSAPP_NUMBER = '919303182506';
 
 export const CATEGORIES: Record<MarketType, Array<{ name: string; iconKey: string }>> = {
   electronics: [
