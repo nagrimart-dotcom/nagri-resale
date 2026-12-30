@@ -56,7 +56,35 @@ function RouteFallback() {
 export default function App() {
   const [items, setItems] = useState<ListingItem[]>(() => {
     const stored = safeRead<ListingItem[] | null>('nr_items', null);
-    return Array.isArray(stored) && stored.length > 0 ? stored : DEFAULT_ITEMS;
+    if (!Array.isArray(stored) || stored.length === 0) return DEFAULT_ITEMS;
+    const defaultById = new Map(DEFAULT_ITEMS.map((item) => [item.id, item]));
+    const hydrated = stored.map((item) => {
+      const fallback = defaultById.get(item.id);
+      if (fallback && item.photo?.startsWith('https://lh3.googleusercontent.com/aida/')) {
+        return {
+          ...item,
+          photo: fallback.photo,
+          photos: item.photos && item.photos.length > 0 ? item.photos : fallback.photos,
+        };
+      }
+      if (item.id === 'maruti-ciaz-delta-2017' && item.specs?.fuel === 'Ask on WhatsApp') {
+        return {
+          ...item,
+          specs: {
+            ...item.specs,
+            fuel: 'Diesel',
+          },
+        };
+      }
+      return item;
+    });
+    const ciazId = 'maruti-ciaz-delta-2017';
+    const ciazSeed = defaultById.get(ciazId);
+    const alreadySeeded = safeRead<boolean>('nr_seed_ciaz_2017', false);
+    if (ciazSeed && !alreadySeeded && !hydrated.some((item) => item.id === ciazId)) {
+      return [ciazSeed, ...hydrated];
+    }
+    return hydrated;
   });
 
   const [shops, setShops] = useState<PartnerShop[]>(() => {
@@ -122,6 +150,7 @@ export default function App() {
 
   useEffect(() => {
     mountedRef.current = true;
+    safeWrite('nr_seed_ciaz_2017', true);
   }, []);
 
   // Manage manual scroll restoration and single global popstate listener

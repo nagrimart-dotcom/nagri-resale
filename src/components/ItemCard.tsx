@@ -1,9 +1,9 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { BadgeCheck, Heart } from 'lucide-react';
 import { formatINR } from '../data/seed';
 import { t } from '../i18n';
 import { Language, ListingItem } from '../types';
-import { SafeImage } from './SafeImage';
+import { PhotoCarousel } from './PhotoCarousel';
 
 interface ItemCardProps {
   item: ListingItem;
@@ -26,22 +26,25 @@ export const ItemCard = memo(function ItemCard({
 }: ItemCardProps) {
   const dict = t(lang);
 
+  const photos = useMemo(() => {
+    if (item.photos && item.photos.length > 0) {
+      return item.photos.filter(Boolean);
+    }
+    return item.photo ? [item.photo] : [];
+  }, [item.photo, item.photos]);
+
   return (
     <article className="group relative rounded-[16px] bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden shadow-sm nr-card-interactive flex flex-col h-full min-w-0">
-      <div className="relative bg-pure-white p-3 aspect-[4/3] w-full flex items-center justify-center shrink-0 overflow-hidden">
-        <button
-          type="button"
-          onClick={() => onOpenItem(item.id)}
-          className="block w-full h-full cursor-pointer rounded-[8px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange"
-          aria-label={item.name}
-        >
-          <SafeImage
-            src={item.photo}
-            alt={item.name}
-            category={item.category}
-            priority={priority}
-          />
-        </button>
+      <div className="relative bg-pure-white aspect-[4/3] w-full flex items-center justify-center shrink-0 overflow-hidden">
+        <PhotoCarousel
+          photos={photos}
+          alt={item.name}
+          category={item.category}
+          priority={priority}
+          onPhotoClick={() => onOpenItem(item.id)}
+          variant="card"
+          slidePaddingClassName="p-3"
+        />
 
         <button
           type="button"
@@ -51,7 +54,7 @@ export const ItemCard = memo(function ItemCard({
           }}
           aria-label={isSaved ? `Remove ${item.name} from saved` : `Save ${item.name}`}
           aria-pressed={isSaved}
-          className="absolute top-2 right-2 w-11 h-11 sm:w-10 sm:h-10 rounded-full bg-light-surface-container-low/95 border border-light-outline-variant inline-flex items-center justify-center nr-btn-press cursor-pointer hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange"
+          className="absolute top-2 right-2 z-10 w-11 h-11 sm:w-10 sm:h-10 rounded-full bg-light-surface-container-low/95 border border-light-outline-variant inline-flex items-center justify-center nr-btn-press cursor-pointer hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange"
         >
           <Heart
             className={`w-5 h-5 transition-colors duration-150 ${
@@ -61,7 +64,7 @@ export const ItemCard = memo(function ItemCard({
         </button>
 
         {item.sold && (
-          <span className="absolute inset-x-0 bottom-0 bg-light-outline text-pure-white text-center py-1 text-[12px] font-semibold tracking-wide">
+          <span className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-light-outline text-pure-white text-center py-1 text-[12px] font-semibold tracking-wide">
             {dict.sold}
           </span>
         )}

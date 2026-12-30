@@ -39,8 +39,7 @@ interface AdminPageProps {
   onToggleDark: () => void;
 }
 
-const DEFAULT_FALLBACK_PHOTO =
-  'https://lh3.googleusercontent.com/aida/ALJJyrB3OPoHe5xX-JSf65HPSKCpHxX8Aq_H95ywN6zR7tN44OPCTEOcCk3usymh1-hQCIqlcAlWv3ScA31EmPihZcq7741QeRB3gLwH2HliC-AJ57WjHtmlZLhrl-QQPBy4aMi0jFl8-eeuFluLiUxsw5_lG_iote6uFyX0hZ9LwoMI3amG0f56FpxYdxYN1Q8_Hq7zkwMnbwH7wh_D-ZDLluKAJAXi-VMFMRYHbpKGe_HXbqj7_Q';
+const DEFAULT_FALLBACK_PHOTO = '/assets/products/vivo-y20.jpg';
 
 const ELEC_CATEGORIES = ['Phone', 'Laptop', 'Desktop PC', 'TV', 'Tablet'];
 const VEH_CATEGORIES = ['Bike', 'Scooter', 'Car', 'Cycle'];

@@ -1,5 +1,6 @@
 import { FormEvent, memo, useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, Heart, MessageCircle, Store } from 'lucide-react';
+import { PhotoCarousel } from '../components/PhotoCarousel';
 import { SafeImage } from '../components/SafeImage';
 import { buildWhatsAppUrl, formatINR } from '../data/seed';
 import { t } from '../i18n';
@@ -37,8 +38,6 @@ export const ItemDetailPage = memo(function ItemDetailPage({
   useEffect(() => {
     setActiveImageIdx(0);
   }, [item.id]);
-
-  const activePhoto = gallery[activeImageIdx] || item.photo;
 
   const rows = useMemo<Array<[string, string | number]>>(() => {
     const specs = item.specs || {};
@@ -94,16 +93,21 @@ export const ItemDetailPage = memo(function ItemDetailPage({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
         {/* Left Column: Sticky Photo Panel */}
         <div className="lg:col-span-6 lg:sticky lg:top-16 flex flex-col gap-3 min-w-0">
-          <div className="rounded-[20px] bg-pure-white border border-light-outline-variant dark:border-dark-outline-variant p-4 sm:p-6 flex items-center justify-center aspect-[4/3] sm:aspect-auto sm:min-h-[340px] lg:min-h-[400px] max-h-[460px] relative overflow-hidden">
-            <SafeImage
-              src={activePhoto}
+          <div className="rounded-[20px] bg-pure-white border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center aspect-[4/3] sm:h-[380px] lg:h-[420px] max-h-[460px] relative overflow-hidden">
+            <PhotoCarousel
+              key={item.id}
+              photos={gallery}
               alt={item.name}
               category={item.category}
               priority={true}
-              className="max-h-full w-full h-full object-contain"
+              activeIndex={activeImageIdx}
+              onIndexChange={setActiveImageIdx}
+              variant="detail"
+              imageClassName="max-h-full w-full h-full object-contain"
+              slidePaddingClassName="p-4 sm:p-6"
             />
             {item.sold && (
-              <span className="absolute top-3 left-3 sm:top-4 sm:left-4 px-3 py-1 rounded-full bg-light-outline text-pure-white text-[13px] font-semibold">
+              <span className="pointer-events-none absolute top-3 left-3 sm:top-4 sm:left-4 z-10 px-3 py-1 rounded-full bg-light-outline text-pure-white text-[13px] font-semibold">
                 {dict.sold}
               </span>
             )}

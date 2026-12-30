@@ -58,6 +58,7 @@ export const SafeImage = memo(function SafeImage({
       <img
         src={src}
         alt={alt}
+        draggable={false}
         referrerPolicy="no-referrer"
         decoding="async"
         loading={priority ? 'eager' : 'lazy'}

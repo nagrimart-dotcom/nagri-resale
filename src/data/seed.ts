@@ -51,6 +51,36 @@ export const DEFAULT_SHOPS: PartnerShop[] = [
 
 export const DEFAULT_ITEMS: ListingItem[] = [
   {
+    id: 'maruti-ciaz-delta-2017',
+    market: 'vehicles',
+    category: 'Car',
+    name: 'Maruti Ciaz Delta',
+    brand: 'Maruti Suzuki',
+    year: 2017,
+    price: 350000,
+    condition: 'Good',
+    shopId: 'nagri-motors',
+    shopName: 'Nagri Motors',
+    checked: true,
+    checkedNote: 'All equipment in working condition • New tyres',
+    photo: '/assets/aistudio/1000355533_1f8e5eb3.jpg',
+    photos: [
+      '/assets/aistudio/1000355533_1f8e5eb3.jpg',
+      '/assets/aistudio/1000355551_c3132995.jpg',
+      '/assets/aistudio/1000355529_32c46c2a.jpg',
+      '/assets/aistudio/1000355541_9a5608e9.jpg',
+    ],
+    sold: false,
+    problems: 'None — all equipment in working condition',
+    reason: 'Available for sale',
+    specs: {
+      km: '97,486 km',
+      owners: '1st Owner',
+      fuel: 'Diesel',
+      rcInsurance: 'Reg: CG17KM7444 • New tyres',
+    },
+  },
+  {
     id: 'vivo-4g',
     market: 'electronics',
     category: 'Phone',
@@ -63,8 +93,8 @@ export const DEFAULT_ITEMS: ListingItem[] = [
     shopName: 'Siddhi Sales',
     checked: true,
     checkedNote: 'Display, battery backup & 4G SIM slot tested',
-    photo:
-      'https://lh3.googleusercontent.com/aida/ALJJyrB3OPoHe5xX-JSf65HPSKCpHxX8Aq_H95ywN6zR7tN44OPCTEOcCk3usymh1-hQCIqlcAlWv3ScA31EmPihZcq7741QeRB3gLwH2HliC-AJ57WjHtmlZLhrl-QQPBy4aMi0jFl8-eeuFluLiUxsw5_lG_iote6uFyX0hZ9LwoMI3amG0f56FpxYdxYN1Q8_Hq7zkwMnbwH7wh_D-ZDLluKAJAXi-VMFMRYHbpKGe_HXbqj7_Q',
+    photo: '/assets/products/vivo-y20.jpg',
+    photos: ['/assets/products/vivo-y20.jpg', '/assets/products/vivo-y20-back.jpg'],
     sold: false,
     problems: 'Minor back cover scratch',
     reason: 'Owner upgraded to 5G phone',
@@ -89,8 +119,7 @@ export const DEFAULT_ITEMS: ListingItem[] = [
     shopName: 'Siddhi Sales',
     checked: true,
     checkedNote: 'Face ID, True Tone, speakers & camera checked',
-    photo:
-      'https://lh3.googleusercontent.com/aida/ALJJyrCTYeR35yhVrVTA0dJ_XnklhSd_N5sBD_BmnhjOhjqJcsb1uHes9xlRWk82ueEFIfjoqFAfArOngl13I8_gSQKUw5DLJObvo2KeAtJkNZzt2ffHh0WH72RrRfOtZyXOns4QcU2rCDZWFj5muW8fLZrFa5r1EmoNdg8O-0GAv7JkgOiejUdy7VnabgZdZsNDtVvnu0RbzHgcGrFPKRU_gIbHWo-987ApVJA_Zc338HNhPwr98Q',
+    photo: '/assets/products/iphone-xr.jpg',
     sold: false,
     problems: 'None',
     reason: 'Upgraded to iPhone 14',
@@ -115,8 +144,7 @@ export const DEFAULT_ITEMS: ListingItem[] = [
     shopName: 'Bunty Computers',
     checked: true,
     checkedNote: 'SSD health, keyboard keys & hinge checked',
-    photo:
-      'https://lh3.googleusercontent.com/aida/ALJJyrC8ia3grj-ENAT1VmP_VgZDcRFh2fmSAuueAK6XV_PsyUXqobSLvlgK3W2rKLaLIRS9yOOssEeixJO3oOtvc6zaC7bldGNr2jklLPKtm5-9vP0VRTXJqX8-L_lEpGNHjvvOi-XF3MfMH6CZGzH5paDMXGKS3kPL0VCUiF_h2gECP4CM2MXdc4uull8BS5rtIvrZJ6M40MByf3jcGEjKhoM1hMM4_gQcwfXz7RlBO-aG84bviM5x',
+    photo: '/assets/products/dell-latitude-5400.png',
     sold: false,
     problems: 'Light palmrest wear',
     reason: 'Office batch upgrade',
@@ -141,8 +169,7 @@ export const DEFAULT_ITEMS: ListingItem[] = [
     shopName: 'Nagri Motors',
     checked: true,
     checkedNote: 'Engine sound, brakes, chain & tyres inspected',
-    photo:
-      'https://lh3.googleusercontent.com/aida/ALJJyrAxl6vVB8chNtEgsRv09Gq7NA2UmHCoZ3rXuSzzHI4KuHOL26f67XPzo_tNKW2eFjLpbeLuldqlWHpXh5rgU0vrFCA_bBW4v_zV55QR2I2ID2CGbJSvTAfvnAM7RiicPoROFmvPZfZaMSdeu4KPkOES5Y5dSHgXlvcWES5qo5k9i99IscEuEZa6uoHv5u_RzI9xrBuFJQaHTckZE_LJ1XptwVEAYR1hSmhDfJkDEpajr7Disz3wlDGBDQ',
+    photo: '/assets/products/bajaj-discover-125.jpg',
     sold: false,
     problems: 'Small dent on front mudguard',
     reason: 'Owner shifted to Raipur',
@@ -166,8 +193,7 @@ export const DEFAULT_ITEMS: ListingItem[] = [
     shopName: 'Nagri Motors',
     checked: true,
     checkedNote: 'Engine, AC cooling & suspension checked',
-    photo:
-      'https://lh3.googleusercontent.com/aida/ALJJyrBHHM-frjI9WPEF7bp59f28bPjonfYCn2PqCpspGZUfJrs4xHUYiKOborwbDCHcXdUQh4Tc_xZEhTwPdX3RygGooqtyN-RuIr--cMZ28pUn_FzOdFcrBYy-f0xHQ_WBa3CGcI0LKhFvVcRwKas7JQwrAJsJjWrqmJO9MUJUnivxSEHdGHsbCk7IzIULtYwfR6xtiCFCM9K2jZS1MrE6k4c5nYa2EcZEc18xUQm1SMSZOuo0VosXe9E',
+    photo: '/assets/products/maruti-swift-vxi.jpg',
     sold: false,
     problems: 'Rear bumper repainted',
     reason: 'Family upgrading to SUV',
@@ -191,8 +217,7 @@ export const DEFAULT_ITEMS: ListingItem[] = [
     shopName: 'Chhattisgarh Wheels',
     checked: true,
     checkedNote: 'Self-start, CVT belt & tyres checked',
-    photo:
-      'https://lh3.googleusercontent.com/aida/ALJJyrCDYqJnxkofYqMwYtFW3AYC_J8ELKjWnUAZivYUOGwKQGHySDbC70bUuiKunitar_yOpIWARz7zUDD0ZArnYs1W9h8Zc3Cc3nY_fK8RuJMrlMNSbHK9qxZ2OEj0LVTgUUNHAjTDXfmd6Cnoxj_08MEMo8GFj7yulWFPnpb5kxiKrJSx5YmNl8d_YAoCJnoOD1B5OQpI5Mlpn0knA6XlbFuL9XJ5OSu5G2oCuZyise0Dwx4iy3wScw',
+    photo: '/assets/products/honda-activa-6g.jpg',
     sold: false,
     problems: 'None',
     reason: 'College completed',
@@ -216,8 +241,7 @@ export const DEFAULT_ITEMS: ListingItem[] = [
     shopName: 'Siddhi Sales',
     checked: true,
     checkedNote: 'Display panel, HDMI ports & Wi-Fi tested',
-    photo:
-      'https://lh3.googleusercontent.com/aida/ALJJyrDLhAFkr7VprgEG3KziWQVZnqcjIdvv-BKRFtfLBUhXY3B4r8Q_H39s7cjHddTi-z_SmKoBF02GDZFZU7--V-cvrrEo0YgqNJh1HO3EpFD2eur0rvLLeNguHuqQ_PctijcDuNXwaaSP4IiUTVSSL4yG-rpViO_KFFrcrv4bKEGqbeY_zKxJrCfR3xuP9jdMJgWfC6uiehNZaLxe0DSNteb9M6wLfisWlnlmd0F9NwrSJxb0bI8',
+    photo: '/assets/products/samsung-led-tv.jpg',
     sold: false,
     problems: 'None',
     reason: 'Bought bigger 43-inch TV',
@@ -242,8 +266,7 @@ export const DEFAULT_ITEMS: ListingItem[] = [
     shopName: 'Chhattisgarh Wheels',
     checked: true,
     checkedNote: 'Gear shifting & disc brakes tuned',
-    photo:
-      'https://lh3.googleusercontent.com/aida/ALJJyrDIyFhNGXqvJPQGpix3zD5o6FBAvmT-Jc4UfU7ovPA03inLH7D7RxCo2n4pUAcDcsINyFowJzo3yW46z_xslRLf9pJYGxaU0hBV-HnmAExNNnbmzrWvKb3gBRklOTkB8vRkOsVUgT2a0yPoDtUc_b54cQJkr7hBLnpT5di1yHN1_Wg-0TklzDkw5w-RcjGqELRl4xqhjagdaWuvpc-b44b2V4ddqFDakAIkZj9ixKdJwQNK4Yo',
+    photo: '/assets/products/hero-ranger-dtb.jpg',
     sold: false,
     problems: 'None',
     reason: 'Bought a scooter',
