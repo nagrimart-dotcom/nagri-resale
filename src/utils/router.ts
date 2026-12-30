@@ -42,10 +42,6 @@ export function normalizeRoute(route: RouteView): RouteView {
       return { page: 'item', id: route.id.trim() };
     case 'saved':
       return { page: 'saved' };
-    case 'shops': {
-      const shopId = route.shopId?.trim() || undefined;
-      return shopId ? { page: 'shops', shopId } : { page: 'shops' };
-    }
     case 'admin':
       return { page: 'admin' };
   }
@@ -71,8 +67,6 @@ export function routesEqual(a: RouteView, b: RouteView): boolean {
       );
     case 'item':
       return nb.page === 'item' && na.id === nb.id;
-    case 'shops':
-      return nb.page === 'shops' && (na.shopId || '') === (nb.shopId || '');
   }
 }
 
@@ -95,8 +89,6 @@ export function routeToUrl(route: RouteView): string {
       return `/item/${encodeURIComponent(normalized.id)}`;
     case 'saved':
       return '/saved';
-    case 'shops':
-      return normalized.shopId ? `/shops/${encodeURIComponent(normalized.shopId)}` : '/shops';
     case 'admin':
       return '/admin';
   }
@@ -115,15 +107,6 @@ export function urlToRoute(pathname: string, search: string): RouteView {
 
   if (cleanPath === '/admin') {
     return { page: 'admin' };
-  }
-
-  if (cleanPath === '/shops') {
-    return { page: 'shops' };
-  }
-
-  if (cleanPath.startsWith('/shops/')) {
-    const shopId = safeDecode(cleanPath.slice('/shops/'.length));
-    return shopId ? { page: 'shops', shopId } : { page: 'shops' };
   }
 
   if (cleanPath.startsWith('/market/')) {
@@ -250,7 +233,7 @@ export function initializeHistoryState(): HistoryEntryState {
   return deepEntry;
 }
 
-export function getDocumentTitle(route: RouteView, itemName?: string, shopName?: string): string {
+export function getDocumentTitle(route: RouteView, itemName?: string): string {
   const base = 'Nagri Resale';
   switch (route.page) {
     case 'home':
@@ -267,8 +250,6 @@ export function getDocumentTitle(route: RouteView, itemName?: string, shopName?:
       return itemName ? `${itemName} — ${base}` : `Item Details — ${base}`;
     case 'saved':
       return `Saved Items — ${base}`;
-    case 'shops':
-      return shopName ? `${shopName} — ${base}` : `Partner Shops — ${base}`;
     case 'admin':
       return `Admin Panel — ${base}`;
   }

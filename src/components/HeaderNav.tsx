@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Bike, Heart, Home, Moon, MonitorSmartphone, Store, Sun, User } from 'lucide-react';
+import { ArrowLeft, Bike, Heart, Home, Moon, MonitorSmartphone, Sun, User } from 'lucide-react';
 import { t } from '../i18n';
 import { Language, RouteView } from '../types';
 import { AccountPanel, UserAvatar } from './AccountPanel';
@@ -59,7 +59,6 @@ export const HeaderNav = memo(function HeaderNav({
   const isHome = route.page === 'home';
   const isElec = route.page === 'market' && route.market === 'electronics';
   const isVeh = route.page === 'market' && route.market === 'vehicles';
-  const isShops = route.page === 'shops';
 
   const shortLangLabel = lang === 'hi' ? 'EN' : 'हिंदी';
 
@@ -213,20 +212,6 @@ export const HeaderNav = memo(function HeaderNav({
           >
             <Bike className="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0" />
             <span>{dict.navVehicles}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigate({ page: 'shops' })}
-            aria-current={isShops ? 'page' : undefined}
-            className={`flex-1 sm:flex-none justify-center sm:justify-start min-h-[44px] sm:min-h-12 px-2 sm:px-3.5 inline-flex items-center gap-1 sm:gap-1.5 border-b-2 text-[12px] sm:text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 ${
-              isShops
-                ? 'border-brand-orange text-pure-white'
-                : 'border-transparent text-light-blue hover:text-pure-white'
-            }`}
-          >
-            <Store className="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0" />
-            <span>{dict.navShops}</span>
           </button>
         </div>
       </nav>

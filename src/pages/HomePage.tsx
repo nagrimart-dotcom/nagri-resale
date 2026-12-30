@@ -5,22 +5,21 @@ import {
   Car,
   ChevronRight,
   Handshake,
+  MapPin,
   MessageCircle,
   MonitorSmartphone,
   MousePointerClick,
   Search,
-  Store,
   Wallet,
 } from 'lucide-react';
 import { useCategories } from '../components/CategoriesContext';
 import { ItemCard } from '../components/ItemCard';
 import { buildWhatsAppUrl } from '../data/seed';
 import { t } from '../i18n';
-import { Language, ListingItem, PartnerShop, RouteView } from '../types';
+import { Language, ListingItem, RouteView } from '../types';
 
 interface HomePageProps {
   items: ListingItem[];
-  shops: PartnerShop[];
   savedIds: string[];
   onToggleSave: (id: string) => void;
   navigate: (next: RouteView) => void;
@@ -31,7 +30,6 @@ const POPULAR_QUERIES = ['car', 'iphone', 'laptop under 20000', 'bike'];
 
 export const HomePage = memo(function HomePage({
   items,
-  shops,
   savedIds,
   onToggleSave,
   navigate,
@@ -151,7 +149,7 @@ export const HomePage = memo(function HomePage({
           {/* Three Trust Points */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 pt-1">
             <div className="flex items-center gap-2.5 sm:gap-3 p-3 rounded-[12px] bg-dark-navy/50 border border-light-blue/20 min-w-0">
-              <Store className="w-5 h-5 sm:w-6 sm:h-6 text-brand-orange shrink-0" />
+              <MapPin className="w-5 h-5 sm:w-6 sm:h-6 text-brand-orange shrink-0" />
               <span className="text-[13px] font-semibold text-pure-white min-w-0 break-words">
                 {dict.trust1}
               </span>
@@ -357,50 +355,8 @@ export const HomePage = memo(function HomePage({
         </div>
       </section>
 
-      {/* Partner Shops Row */}
-      <section className="nr-cv-auto nr-container nr-safe-x py-6 sm:py-8">
-        <div className="flex items-center justify-between gap-3 mb-4">
-          <h2 className="font-headline nr-section-title font-bold text-light-on-surface dark:text-dark-on-surface min-w-0 break-words">
-            {dict.shopsTitle}
-          </h2>
-          <button
-            type="button"
-            onClick={() => navigate({ page: 'shops' })}
-            className="min-h-[36px] text-[13px] font-semibold text-light-primary dark:text-dark-primary inline-flex items-center gap-0.5 hover:underline cursor-pointer whitespace-nowrap shrink-0 nr-btn-press"
-          >
-            <span>{dict.allShops}</span>
-            <ChevronRight className="w-[18px] h-[18px]" />
-          </button>
-        </div>
-        <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
-          {shops.map((shop) => (
-            <button
-              key={shop.id}
-              type="button"
-              onClick={() => navigate({ page: 'shops', shopId: shop.id })}
-              className="rounded-[16px] bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-4 nr-card-interactive flex flex-col gap-1.5 text-left cursor-pointer min-w-0 h-full justify-between"
-            >
-              <div className="flex flex-col gap-1.5 w-full min-w-0">
-                <div className="flex items-center justify-between gap-2 w-full min-w-0">
-                  <span className="font-headline text-[15px] sm:text-[16px] font-bold text-light-on-surface dark:text-dark-on-surface truncate">
-                    {shop.name}
-                  </span>
-                  <Store className="w-5 h-5 text-brand-orange shrink-0" />
-                </div>
-                <span className="text-[13px] sm:text-[14px] leading-[19px] text-light-on-surface-variant dark:text-dark-on-surface-variant break-words">
-                  {shop.area}
-                </span>
-              </div>
-              <span className="text-[12px] font-semibold text-light-primary dark:text-dark-primary pt-1 break-words">
-                {shop.sells}
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
-
       {/* Want to sell something? WhatsApp Banner */}
-      <section className="nr-cv-auto nr-container nr-safe-x pb-6 sm:pb-8">
+      <section className="nr-cv-auto nr-container nr-safe-x py-6 sm:py-8">
         <div className="rounded-[20px] bg-brand-navy dark:bg-dark-surface-container p-5 sm:p-6 md:p-8 text-pure-white flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-brand-orange/40">
           <div className="flex flex-col gap-1 max-w-xl min-w-0">
             <h2 className="font-headline nr-section-title font-bold text-pure-white break-words">

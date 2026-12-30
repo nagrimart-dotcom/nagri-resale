@@ -8,7 +8,6 @@ export type RouteView =
   | { page: 'search'; q?: string; market?: MarketType | ''; category?: string }
   | { page: 'item'; id: string }
   | { page: 'saved' }
-  | { page: 'shops'; shopId?: string }
   | { page: 'admin' };
 
 export type MobileSheetType = 'categories' | 'profile' | null;
@@ -18,14 +17,6 @@ export interface NavigateOptions {
 }
 
 export type UserRole = 'master_super_admin' | 'super_admin' | 'user';
-
-export interface PartnerShop {
-  id: string;
-  name: string;
-  area: string;
-  market: MarketType;
-  sells: string;
-}
 
 export interface ElectronicsSpecs {
   model?: string;
@@ -51,8 +42,8 @@ export interface ListingItem {
   year: number;
   price: number;
   condition: string;
-  shopId: string;
-  shopName: string;
+  shopId?: string;
+  shopName?: string;
   checked: boolean;
   checkedNote?: string;
   photo: string;

@@ -67,7 +67,7 @@ export function smartSearchItems(
   const exact = list.filter((item) => {
     if (maxPrice !== null && item.price > maxPrice) return false;
     if (tokens.length === 0) return true;
-    const hay = `${item.name} ${item.brand} ${item.category} ${item.market} ${item.shopName}`.toLowerCase();
+    const hay = `${item.name} ${item.brand} ${item.category} ${item.market}`.toLowerCase();
     return tokens.every((tok) => tok.split(' ').some((sub) => hay.includes(sub)));
   });
 

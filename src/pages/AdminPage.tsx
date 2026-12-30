@@ -22,18 +22,16 @@ import { ListingImageManager } from '../components/ListingImageManager';
 import { ManageCategoriesSection } from '../components/ManageCategoriesSection';
 import { ManageSuperAdminsSection } from '../components/ManageSuperAdminsSection';
 import { formatINR } from '../data/seed';
-import { CategoryRecord, ListingItem, MarketType, PartnerShop, RouteView } from '../types';
+import { CategoryRecord, ListingItem, MarketType, RouteView } from '../types';
 import { mergeCategoryNames } from '../utils/categories';
 import { deleteImageByUrl, isFirebaseStorageUrl } from '../utils/storage';
 
 interface AdminPageProps {
   items: ListingItem[];
-  shops: PartnerShop[];
   onAddItem: (item: ListingItem) => void;
   onToggleSold: (id: string) => void;
   onUpdateItemImages: (id: string, photos: string[]) => void;
   onDeleteItem: (id: string) => void;
-  onAddShop: (shop: PartnerShop) => void;
   navigate: (next: RouteView) => void;
   isDark: boolean;
   onToggleDark: () => void;
@@ -47,12 +45,10 @@ const LISTING_PAGE_SIZE = 15;
 
 const AdminPage = memo(function AdminPage({
   items,
-  shops,
   onAddItem,
   onToggleSold,
   onUpdateItemImages,
   onDeleteItem,
-  onAddShop,
   navigate,
   isDark,
   onToggleDark,
@@ -94,7 +90,6 @@ const AdminPage = memo(function AdminPage({
   // Add Item Form State
   const [market, setMarket] = useState<MarketType>('electronics');
   const [category, setCategory] = useState('Phone');
-  const [shopId, setShopId] = useState(shops[0]?.id || 'siddhi-sales');
   const [draftListingId, setDraftListingId] = useState(() => `item-${Date.now()}`);
   const [uploadedPhotos, setUploadedPhotos] = useState<string[]>([]);
   const [isUploadingImages, setIsUploadingImages] = useState(false);
@@ -112,12 +107,6 @@ const AdminPage = memo(function AdminPage({
   const [reason, setReason] = useState('');
   const [checked, setChecked] = useState(true);
   const [checkedNote, setCheckedNote] = useState('');
-
-  // Add Shop Form State
-  const [shopName, setShopName] = useState('');
-  const [shopArea, setShopArea] = useState('');
-  const [shopSells, setShopSells] = useState('');
-  const [shopMarket, setShopMarket] = useState<MarketType>('electronics');
 
   // Clean up toast timer on unmount to prevent memory leaks
   useEffect(() => {
@@ -158,7 +147,6 @@ const AdminPage = memo(function AdminPage({
   const handlePublishItem = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !brand.trim() || isUploadingImages) return;
-    const selectedShop = shops.find((s) => s.id === shopId) || shops[0];
     const newItem: ListingItem = {
       id: draftListingId,
       market,
@@ -168,8 +156,6 @@ const AdminPage = memo(function AdminPage({
       year: Number(year) || 2022,
       price: Number(price) || 5000,
       condition,
-      shopId: selectedShop.id,
-      shopName: selectedShop.name,
       checked,
       checkedNote: checkedNote.trim() || 'Checked by Nagri Resale',
       problems: problems.trim() || 'None',
@@ -217,27 +203,6 @@ const AdminPage = memo(function AdminPage({
       setEditingImagesItemId(null);
     }
     onDeleteItem(item.id);
-  };
-
-  const handleAddShopSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!shopName.trim() || !shopArea.trim() || !shopSells.trim()) return;
-    const id = shopName
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-');
-    const newShop: PartnerShop = {
-      id: shops.some((s) => s.id === id) ? `${id}-${Date.now()}` : id,
-      name: shopName.trim(),
-      area: shopArea.trim(),
-      market: shopMarket,
-      sells: shopSells.trim(),
-    };
-    onAddShop(newShop);
-    setShopName('');
-    setShopArea('');
-    setShopSells('');
-    showToast(`Added partner shop "${newShop.name}".`);
   };
 
   const categories = useMemo(
@@ -421,7 +386,7 @@ const AdminPage = memo(function AdminPage({
                 Super Admin Login
               </h1>
               <p className="text-[14px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Only Nagri Resale super admin can upload items and manage partner shops.
+                Only Nagri Resale super admin can upload and manage listings.
               </p>
             </div>
 
@@ -508,7 +473,7 @@ const AdminPage = memo(function AdminPage({
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="font-headline nr-page-title font-bold text-light-on-surface dark:text-dark-on-surface">
-                    Inventory &amp; Shops
+                    Inventory
                   </h1>
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container text-[12px] font-semibold whitespace-nowrap">
                     <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
@@ -518,7 +483,7 @@ const AdminPage = memo(function AdminPage({
                   </span>
                 </div>
                 <p className="text-[14px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Add verified items, register partner shops, or mark items sold.
+                  Add verified items or mark items sold.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -596,21 +561,6 @@ const AdminPage = memo(function AdminPage({
                     </select>
                   </label>
                 </div>
-
-                <label className="flex flex-col gap-1 min-w-0">
-                  <span className="text-[13px] font-semibold">Partner Shop</span>
-                  <select
-                    value={shopId}
-                    onChange={(e) => setShopId(e.target.value)}
-                    className={inputClass}
-                  >
-                    {shops.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
 
                 <div className="rounded-[12px] bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-3">
                   <ListingImageManager
@@ -768,55 +718,8 @@ const AdminPage = memo(function AdminPage({
                 </button>
               </form>
 
-              {/* Add Shop + Manage Inventory */}
+              {/* Manage Inventory */}
               <div className="lg:col-span-5 flex flex-col gap-4 min-w-0">
-                <form
-                  onSubmit={handleAddShopSubmit}
-                  className="rounded-[20px] bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-4 sm:p-6 flex flex-col gap-3"
-                >
-                  <h2 className="font-headline nr-section-title font-bold text-light-on-surface dark:text-dark-on-surface">
-                    Add Partner Shop
-                  </h2>
-                  <input
-                    type="text"
-                    required
-                    value={shopName}
-                    onChange={(e) => setShopName(e.target.value)}
-                    placeholder="Shop Name (e.g. Verma Mobiles)"
-                    className={inputClass}
-                  />
-                  <input
-                    type="text"
-                    required
-                    value={shopArea}
-                    onChange={(e) => setShopArea(e.target.value)}
-                    placeholder="Area in Nagri"
-                    className={inputClass}
-                  />
-                  <select
-                    value={shopMarket}
-                    onChange={(e) => setShopMarket(e.target.value as MarketType)}
-                    className={inputClass}
-                  >
-                    <option value="electronics">Electronics Market</option>
-                    <option value="vehicles">Vehicles Market</option>
-                  </select>
-                  <input
-                    type="text"
-                    required
-                    value={shopSells}
-                    onChange={(e) => setShopSells(e.target.value)}
-                    placeholder="What it sells (e.g. Phones & Chargers)"
-                    className={inputClass}
-                  />
-                  <button
-                    type="submit"
-                    className="min-h-[48px] rounded-[10px] bg-brand-orange text-on-brand-orange text-[15px] font-semibold hover:opacity-95 nr-btn-press cursor-pointer"
-                  >
-                    Add Shop
-                  </button>
-                </form>
-
                 <div className="rounded-[20px] bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-4 sm:p-6 flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="font-headline nr-section-title font-bold text-light-on-surface dark:text-dark-on-surface">
@@ -849,7 +752,7 @@ const AdminPage = memo(function AdminPage({
                                 {item.sold ? ' (SOLD)' : ''}
                               </p>
                               <p className="text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums truncate">
-                                {formatINR(item.price)} • {item.shopName}
+                                {formatINR(item.price)} • {item.category}
                               </p>
                             </div>
 

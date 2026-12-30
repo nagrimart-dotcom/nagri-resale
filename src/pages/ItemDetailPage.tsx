@@ -1,26 +1,22 @@
 import { FormEvent, memo, useEffect, useMemo, useState } from 'react';
-import { BadgeCheck, Heart, MessageCircle, Store } from 'lucide-react';
+import { BadgeCheck, Heart, MessageCircle } from 'lucide-react';
 import { PhotoCarousel } from '../components/PhotoCarousel';
 import { SafeImage } from '../components/SafeImage';
 import { buildWhatsAppUrl, formatINR } from '../data/seed';
 import { t } from '../i18n';
-import { Language, ListingItem, PartnerShop, RouteView } from '../types';
+import { Language, ListingItem } from '../types';
 
 interface ItemDetailPageProps {
   item: ListingItem;
-  shop?: PartnerShop;
   isSaved: boolean;
   onToggleSave: (id: string) => void;
-  navigate: (next: RouteView) => void;
   lang: Language;
 }
 
 export const ItemDetailPage = memo(function ItemDetailPage({
   item,
-  shop,
   isSaved,
   onToggleSave,
-  navigate,
   lang,
 }: ItemDetailPageProps) {
   const [offerValue, setOfferValue] = useState('');
@@ -52,10 +48,10 @@ export const ItemDetailPage = memo(function ItemDetailPage({
     if (item.market === 'electronics') {
       list.push(
         ['Model', specs.model || item.name],
-        ['Storage / RAM', specs.storageRam || 'Standard'],
-        ['Battery Health', specs.battery || 'Tested'],
+        ['Storage / RAM', specs.storageRam || 'Not specified'],
+        ['Battery Health', specs.battery || 'Not specified'],
         ['Warranty', specs.warranty || 'No'],
-        ['Box & Bill', specs.boxBill || 'Available']
+        ['Box & Bill', specs.boxBill || 'Ask on WhatsApp']
       );
     } else {
       list.push(
@@ -71,11 +67,11 @@ export const ItemDetailPage = memo(function ItemDetailPage({
   const chatUrl = useMemo(
     () =>
       buildWhatsAppUrl(
-        `Hi Nagri Resale, I am interested in ${item.name} (${formatINR(item.price)}) from ${
-          item.shopName
-        }. Please arrange a meeting.`
+        `Hi Nagri Resale, I am interested in ${item.name} (${formatINR(
+          item.price
+        )}). Please arrange a meeting.`
       ),
-    [item.name, item.price, item.shopName]
+    [item.name, item.price]
   );
 
   const handleOfferSubmit = (e: FormEvent) => {
@@ -84,7 +80,7 @@ export const ItemDetailPage = memo(function ItemDetailPage({
     if (!numericOffer || numericOffer < 100) return;
     const msg = `Hi Nagri Resale, my offer for ${item.name} (listed at ${formatINR(
       item.price
-    )} from ${item.shopName}) is ${formatINR(numericOffer)}.`;
+    )}) is ${formatINR(numericOffer)}.`;
     setPreparedOffer({ amount: numericOffer, url: buildWhatsAppUrl(msg) });
   };
 
@@ -199,30 +195,6 @@ export const ItemDetailPage = memo(function ItemDetailPage({
               ))}
             </dl>
           </div>
-
-          {/* Partner Shop Card */}
-          <button
-            type="button"
-            onClick={() => navigate({ page: 'shops', shopId: item.shopId || 'siddhi-sales' })}
-            className="w-full rounded-[16px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-4 flex items-center justify-between gap-3 nr-card-interactive text-left cursor-pointer min-w-0"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-11 h-11 rounded-full bg-brand-navy text-pure-white inline-flex items-center justify-center shrink-0">
-                <Store className="w-[22px] h-[22px]" />
-              </div>
-              <div className="flex flex-col min-w-0">
-                <span className="font-headline text-[16px] font-bold text-light-on-surface dark:text-dark-on-surface truncate">
-                  {shop?.name || item.shopName}
-                </span>
-                <span className="text-[13px] sm:text-[14px] text-light-on-surface-variant dark:text-dark-on-surface-variant break-words">
-                  {shop?.area || 'Main Road, Nagri'}
-                </span>
-              </div>
-            </div>
-            <span className="text-[13px] font-semibold text-light-primary dark:text-dark-primary shrink-0 whitespace-nowrap">
-              View shop
-            </span>
-          </button>
 
           {/* Primary Actions: Save Heart + Big WhatsApp CTA */}
           <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">

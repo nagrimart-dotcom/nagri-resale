@@ -1,6 +1,5 @@
 import { FormEvent, memo, useCallback, useMemo, useState } from 'react';
 import {
-  ArrowRight,
   Bike,
   Car,
   ChevronRight,
@@ -15,12 +14,11 @@ import { useCategories } from '../components/CategoriesContext';
 import { ItemCard } from '../components/ItemCard';
 import { CATEGORIES } from '../data/seed';
 import { t } from '../i18n';
-import { Language, ListingItem, MarketType, PartnerShop, RouteView } from '../types';
+import { Language, ListingItem, MarketType, RouteView } from '../types';
 
 interface MarketPageProps {
   market: MarketType;
   items: ListingItem[];
-  shops: PartnerShop[];
   savedIds: string[];
   onToggleSave: (id: string) => void;
   navigate: (next: RouteView) => void;
@@ -54,7 +52,6 @@ function CategoryIcon({ iconKey }: { iconKey: string }) {
 export const MarketPage = memo(function MarketPage({
   market,
   items,
-  shops,
   savedIds,
   onToggleSave,
   navigate,
@@ -66,7 +63,6 @@ export const MarketPage = memo(function MarketPage({
   const isVeh = market === 'vehicles';
 
   const marketItems = useMemo(() => items.filter((i) => i.market === market), [items, market]);
-  const marketShops = useMemo(() => shops.filter((s) => s.market === market), [shops, market]);
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
   const cats = CATEGORIES[market];
 
@@ -250,36 +246,6 @@ export const MarketPage = memo(function MarketPage({
               showCheckedBadge={false}
               priority={idx < 2}
             />
-          ))}
-        </div>
-      </section>
-
-      {/* Market Partner Shops */}
-      <section className="nr-cv-auto nr-container nr-safe-x pb-6 sm:pb-8">
-        <h2 className="font-headline nr-section-title font-bold text-light-on-surface dark:text-dark-on-surface mb-4">
-          {isVeh ? dict.vehShopsTitle : dict.elecShopsTitle}
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-          {marketShops.map((shop) => (
-            <button
-              key={shop.id}
-              type="button"
-              onClick={() => navigate({ page: 'shops', shopId: shop.id })}
-              className="rounded-[16px] bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-5 sm:p-6 flex items-center justify-between gap-4 nr-card-interactive cursor-pointer text-left min-w-0"
-            >
-              <div className="flex flex-col gap-1 min-w-0">
-                <h3 className="font-headline text-[17px] sm:text-[18px] font-bold text-light-on-surface dark:text-dark-on-surface break-words">
-                  {shop.name}
-                </h3>
-                <p className="text-[14px] text-light-on-surface-variant dark:text-dark-on-surface-variant break-words">
-                  {shop.area}
-                </p>
-                <span className="text-[12px] font-semibold text-light-primary dark:text-dark-primary break-words">
-                  {shop.sells}
-                </span>
-              </div>
-              <ArrowRight className="w-5 h-5 sm:w-6 sm:h-6 text-brand-orange shrink-0" />
-            </button>
           ))}
         </div>
       </section>

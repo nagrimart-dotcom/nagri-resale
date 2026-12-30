@@ -2,14 +2,13 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Footer } from './components/Footer';
 import { HeaderNav } from './components/HeaderNav';
 import { MobileBottomNav } from './components/MobileBottomNav';
-import { DEFAULT_ITEMS, DEFAULT_SAVED_IDS, DEFAULT_SHOPS } from './data/seed';
+import { DEFAULT_ITEMS, DEFAULT_SAVED_IDS, SIDDHI_PHONE_BATCH_IDS } from './data/seed';
 import { HomePage } from './pages/HomePage';
 import { ItemDetailPage } from './pages/ItemDetailPage';
 import { MarketPage } from './pages/MarketPage';
-import { PartnerShopsPage } from './pages/PartnerShopsPage';
 import { SavedItemsPage } from './pages/SavedItemsPage';
 import { SearchResultsPage } from './pages/SearchResultsPage';
-import { Language, ListingItem, MobileSheetType, NavigateOptions, PartnerShop, RouteView } from './types';
+import { Language, ListingItem, MobileSheetType, NavigateOptions, RouteView } from './types';
 import {
   getDocumentTitle,
   HistoryEntryState,
@@ -88,18 +87,24 @@ export default function App() {
       }
       return item;
     });
+    let next = hydrated;
     const ciazId = 'maruti-ciaz-delta-2017';
     const ciazSeed = defaultById.get(ciazId);
     const alreadySeeded = safeRead<boolean>('nr_seed_ciaz_2017', false);
-    if (ciazSeed && !alreadySeeded && !hydrated.some((item) => item.id === ciazId)) {
-      return [ciazSeed, ...hydrated];
+    if (ciazSeed && !alreadySeeded && !next.some((item) => item.id === ciazId)) {
+      next = [ciazSeed, ...next];
     }
-    return hydrated;
-  });
-
-  const [shops, setShops] = useState<PartnerShop[]>(() => {
-    const stored = safeRead<PartnerShop[] | null>('nr_shops', null);
-    return Array.isArray(stored) && stored.length > 0 ? stored : DEFAULT_SHOPS;
+    const alreadySeededPhones = safeRead<boolean>('nr_seed_phones_12_v1', false);
+    if (!alreadySeededPhones) {
+      const existingIds = new Set(next.map((item) => item.id));
+      const missingPhones = SIDDHI_PHONE_BATCH_IDS.map((id) => defaultById.get(id)).filter(
+        (item): item is ListingItem => item !== undefined && !existingIds.has(item.id)
+      );
+      if (missingPhones.length > 0) {
+        next = [...next, ...missingPhones];
+      }
+    }
+    return next;
   });
 
   const [savedIds, setSavedIds] = useState<string[]>(() => {
@@ -132,11 +137,6 @@ export default function App() {
 
   useEffect(() => {
     if (!mountedRef.current) return;
-    safeWrite('nr_shops', shops);
-  }, [shops]);
-
-  useEffect(() => {
-    if (!mountedRef.current) return;
     safeWrite('nr_saved', savedIds);
   }, [savedIds]);
 
@@ -161,6 +161,7 @@ export default function App() {
   useEffect(() => {
     mountedRef.current = true;
     safeWrite('nr_seed_ciaz_2017', true);
+    safeWrite('nr_seed_phones_12_v1', true);
   }, []);
 
   // Manage manual scroll restoration and single global popstate listener
@@ -452,39 +453,20 @@ export default function App() {
     setSavedIds((prev) => prev.filter((savedId) => savedId !== id));
   }, []);
 
-  const handleAddShop = useCallback((newShop: PartnerShop) => {
-    setShops((prev) => [...prev, newShop]);
-  }, []);
-
   const activeItem = useMemo(
     () => (route.page === 'item' ? items.find((i) => i.id === route.id) || items[0] : undefined),
     [route, items]
   );
 
-  const activeItemShop = useMemo(
-    () => (activeItem ? shops.find((s) => s.id === activeItem.shopId) : undefined),
-    [activeItem, shops]
-  );
-
-  const activeShop = useMemo(
-    () =>
-      route.page === 'shops' && route.shopId
-        ? shops.find((s) => s.id === route.shopId)
-        : undefined,
-    [route, shops]
-  );
-
   useEffect(() => {
-    document.title = getDocumentTitle(route, activeItem?.name, activeShop?.name);
-  }, [route, activeItem?.name, activeShop?.name]);
+    document.title = getDocumentTitle(route, activeItem?.name);
+  }, [route, activeItem?.name]);
 
   const pageKey =
     route.page === 'market'
       ? `market-${route.market}`
       : route.page === 'item'
       ? `item-${route.id}`
-      : route.page === 'shops'
-      ? `shops-${route.shopId || 'all'}`
       : route.page;
 
   if (route.page === 'admin') {
@@ -493,12 +475,10 @@ export default function App() {
         <div className="nr-page-enter">
           <AdminPage
             items={items}
-            shops={shops}
             onAddItem={handleAddItem}
             onToggleSold={handleToggleSold}
             onUpdateItemImages={handleUpdateItemImages}
             onDeleteItem={handleDeleteItem}
-            onAddShop={handleAddShop}
             navigate={navigate}
             isDark={isDark}
             onToggleDark={handleToggleDark}
@@ -528,7 +508,6 @@ export default function App() {
         {route.page === 'home' && (
           <HomePage
             items={items}
-            shops={shops}
             savedIds={savedIds}
             onToggleSave={handleToggleSave}
             navigate={navigate}
@@ -540,7 +519,6 @@ export default function App() {
           <MarketPage
             market={route.market}
             items={items}
-            shops={shops}
             savedIds={savedIds}
             onToggleSave={handleToggleSave}
             navigate={navigate}
@@ -564,10 +542,8 @@ export default function App() {
         {route.page === 'item' && activeItem && (
           <ItemDetailPage
             item={activeItem}
-            shop={activeItemShop}
             isSaved={savedIds.includes(activeItem.id)}
             onToggleSave={handleToggleSave}
-            navigate={navigate}
             lang={lang}
           />
         )}
@@ -577,16 +553,6 @@ export default function App() {
             items={items}
             savedIds={savedIds}
             onToggleSave={handleToggleSave}
-            navigate={navigate}
-            lang={lang}
-          />
-        )}
-
-        {route.page === 'shops' && (
-          <PartnerShopsPage
-            shops={shops}
-            items={items}
-            activeShopId={route.shopId}
             navigate={navigate}
             lang={lang}
           />
@@ -601,7 +567,7 @@ export default function App() {
             ? 'Nagri Resale — Pay only when you meet and check the item.'
             : undefined
         }
-        showSavedLink={route.page !== 'item' && route.page !== 'saved' && route.page !== 'shops'}
+        showSavedLink={route.page !== 'item' && route.page !== 'saved'}
       />
 
       <MobileBottomNav

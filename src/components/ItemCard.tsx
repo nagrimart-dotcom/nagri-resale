@@ -85,21 +85,41 @@ export const ItemCard = memo(function ItemCard({
             </span>
           </div>
 
-          {showCheckedBadge && item.checked && (
-            <span className="inline-flex self-start items-center gap-1 px-2 py-0.5 rounded-full bg-success-container text-on-success-container text-[11px] sm:text-[12px] font-semibold">
-              <BadgeCheck className="w-3.5 h-3.5 shrink-0" />
-              <span className="whitespace-nowrap">{dict.checkedByUs}</span>
-            </span>
+          {((showCheckedBadge && item.checked) || item.condition === 'Second Hand') && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {showCheckedBadge && item.checked && (
+                <span className="inline-flex self-start items-center gap-1 px-2 py-0.5 rounded-full bg-success-container text-on-success-container text-[11px] sm:text-[12px] font-semibold">
+                  <BadgeCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span className="whitespace-nowrap">{dict.checkedByUs}</span>
+                </span>
+              )}
+              {item.condition === 'Second Hand' && (
+                <span className="inline-flex self-start items-center px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant text-[11px] sm:text-[12px] font-semibold">
+                  {item.condition}
+                </span>
+              )}
+            </div>
           )}
 
           <p className="text-[13px] sm:text-[14px] leading-[19px] sm:leading-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant break-words">
             {item.brand} • {item.year} • {item.condition}
           </p>
-        </div>
 
-        <p className="w-full text-[12px] leading-[16px] font-semibold text-light-primary dark:text-dark-primary pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant truncate">
-          {dict.from} {item.shopName}
-        </p>
+          {item.market === 'electronics' &&
+            item.category === 'Phone' &&
+            (item.specs?.storageRam || (item.specs?.battery && item.specs.battery !== 'N/A')) && (
+              <p className="text-[12px] sm:text-[13px] leading-[18px] font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums break-words">
+                {[
+                  item.specs?.storageRam,
+                  item.specs?.battery && item.specs.battery !== 'N/A'
+                    ? `BH ${item.specs.battery}`
+                    : undefined,
+                ]
+                  .filter(Boolean)
+                  .join(' • ')}
+              </p>
+            )}
+        </div>
       </button>
     </article>
   );

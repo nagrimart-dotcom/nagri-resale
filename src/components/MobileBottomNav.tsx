@@ -15,7 +15,6 @@ import {
   Plus,
   Shield,
   Smartphone,
-  Store,
   Sun,
   Tablet,
   Tv,
@@ -103,8 +102,6 @@ export const MobileBottomNav = memo(function MobileBottomNav({
       ? 'categories'
       : route.page === 'saved'
       ? 'favorites'
-      : route.page === 'shops'
-      ? 'profile'
       : null;
 
   const goSafe = (next: RouteView) => {
@@ -276,18 +273,6 @@ export const MobileBottomNav = memo(function MobileBottomNav({
                   <span className="text-[13px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     {isDark ? (isHi ? 'डार्क' : 'Dark') : isHi ? 'लाइट' : 'Light'}
                   </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => goSafe({ page: 'shops' })}
-                  className="w-full min-h-[48px] px-3.5 rounded-[12px] bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-3 text-[14px] font-semibold text-light-on-surface dark:text-dark-on-surface nr-btn-press cursor-pointer"
-                >
-                  <span className="inline-flex items-center gap-2.5">
-                    <Store className="w-[18px] h-[18px] text-brand-orange" />
-                    <span>{isHi ? 'पार्टनर दुकानें' : 'Partner Shops'}</span>
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-light-on-surface-variant dark:text-dark-on-surface-variant" />
                 </button>
 
                 <a

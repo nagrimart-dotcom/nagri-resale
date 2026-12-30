@@ -260,8 +260,8 @@ export const SearchResultsPage = memo(function SearchResultsPage({
             Not listed in Nagri right now
           </h2>
           <p className="text-[14px] leading-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Tell Nagri Resale what you are looking for. We will check with our local partner shops
-            for you.
+            Tell Nagri Resale what you are looking for. We will check availability in Nagri for
+            you.
           </p>
           <a
             href={buildWhatsAppUrl(
