@@ -1,9 +1,11 @@
 import { memo, useMemo } from 'react';
-import { BadgeCheck, Heart } from 'lucide-react';
+import { BadgeCheck, Heart, Loader2, Trash2 } from 'lucide-react';
 import { formatINR } from '../data/seed';
 import { t } from '../i18n';
 import { Language, ListingItem } from '../types';
+import { useAuth } from './AuthContext';
 import { PhotoCarousel } from './PhotoCarousel';
+import { useProducts } from './ProductsContext';
 
 interface ItemCardProps {
   item: ListingItem;
@@ -25,6 +27,11 @@ export const ItemCard = memo(function ItemCard({
   priority = false,
 }: ItemCardProps) {
   const dict = t(lang);
+  const { user, isAdmin, adminChecking } = useAuth();
+  const { toggleSold, requestDeleteProduct, pendingToggleIds } = useProducts();
+
+  const canManage = Boolean(user && isAdmin && !adminChecking);
+  const isToggling = pendingToggleIds.has(item.id);
 
   const photos = useMemo(() => {
     if (item.photos && item.photos.length > 0) {
@@ -36,15 +43,17 @@ export const ItemCard = memo(function ItemCard({
   return (
     <article className="group relative rounded-[16px] bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden shadow-sm nr-card-interactive flex flex-col h-full min-w-0">
       <div className="relative bg-pure-white aspect-[4/3] w-full flex items-center justify-center shrink-0 overflow-hidden">
-        <PhotoCarousel
-          photos={photos}
-          alt={item.name}
-          category={item.category}
-          priority={priority}
-          onPhotoClick={() => onOpenItem(item.id)}
-          variant="card"
-          slidePaddingClassName="p-3"
-        />
+        <div className={`w-full h-full ${item.sold ? 'opacity-70 grayscale-[35%]' : ''}`}>
+          <PhotoCarousel
+            photos={photos}
+            alt={item.name}
+            category={item.category}
+            priority={priority}
+            onPhotoClick={() => onOpenItem(item.id)}
+            variant="card"
+            slidePaddingClassName="p-3"
+          />
+        </div>
 
         <button
           type="button"
@@ -64,7 +73,10 @@ export const ItemCard = memo(function ItemCard({
         </button>
 
         {item.sold && (
-          <span className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-light-outline text-pure-white text-center py-1 text-[12px] font-semibold tracking-wide">
+          <span
+            aria-label="Sold"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-dark-navy/90 text-pure-white text-center py-1.5 text-[12px] font-bold uppercase tracking-widest"
+          >
             {dict.sold}
           </span>
         )}
@@ -121,6 +133,40 @@ export const ItemCard = memo(function ItemCard({
             )}
         </div>
       </button>
+
+      {canManage && (
+        <div className="px-3 pb-3 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low/70 dark:bg-dark-surface-container/60 flex items-center gap-1.5">
+          <button
+            type="button"
+            disabled={isToggling}
+            onClick={(e) => {
+              e.stopPropagation();
+              void toggleSold(item);
+            }}
+            className={`flex-1 min-h-[38px] px-2.5 rounded-[8px] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 nr-btn-press whitespace-nowrap ${
+              item.sold
+                ? 'bg-success-container text-on-success-container hover:opacity-90'
+                : 'bg-brand-navy text-pure-white hover:opacity-90'
+            }`}
+          >
+            {isToggling && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
+            <span>{item.sold ? 'Mark Available' : 'Mark SOLD'}</span>
+          </button>
+          <button
+            type="button"
+            disabled={isToggling}
+            onClick={(e) => {
+              e.stopPropagation();
+              requestDeleteProduct(item);
+            }}
+            aria-label={`Delete ${item.name}`}
+            title="Delete Product"
+            className="w-[38px] h-[38px] rounded-[8px] bg-light-error-container text-light-on-error-container inline-flex items-center justify-center shrink-0 cursor-pointer hover:opacity-90 disabled:opacity-50 nr-btn-press"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+      )}
     </article>
   );
 });

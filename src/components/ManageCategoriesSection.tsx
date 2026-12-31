@@ -10,6 +10,7 @@ import {
 import { CategoryRecord, ListingItem } from '../types';
 import { deleteCategory } from '../utils/categories';
 import { useCategories } from './CategoriesContext';
+import { SafeImage } from './SafeImage';
 
 interface ManageCategoriesSectionProps {
   items: ListingItem[];
@@ -151,12 +152,11 @@ export const ManageCategoriesSection = memo(function ManageCategoriesSection({
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="w-14 h-14 rounded-[10px] bg-pure-white border border-light-outline-variant flex items-center justify-center overflow-hidden shrink-0">
-                    <img
+                    <SafeImage
                       src={cat.image_url}
                       alt={cat.name}
-                      loading="lazy"
-                      decoding="async"
-                      referrerPolicy="no-referrer"
+                      category={cat.name}
+                      compact={true}
                       className="w-full h-full object-contain p-1"
                     />
                   </div>

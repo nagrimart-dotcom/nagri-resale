@@ -9,6 +9,7 @@ import {
   validateCategoryInput,
 } from '../utils/categories';
 import { validateImageFile } from '../utils/storage';
+import { SafeImage } from './SafeImage';
 
 interface CategoryFormModalProps {
   open: boolean;
@@ -219,10 +220,10 @@ export const CategoryFormModal = memo(function CategoryFormModal({
             <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center rounded-[12px] bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-3">
               <div className="w-full sm:w-28 h-28 rounded-[10px] bg-pure-white border border-light-outline-variant flex items-center justify-center overflow-hidden shrink-0">
                 {previewUrl ? (
-                  <img
+                  <SafeImage
                     src={previewUrl}
                     alt="Category preview"
-                    referrerPolicy="no-referrer"
+                    priority={true}
                     className="w-full h-full object-contain p-1"
                   />
                 ) : (

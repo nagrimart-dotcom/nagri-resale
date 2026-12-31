@@ -36,21 +36,34 @@ export const UserAvatar = memo(function UserAvatar({
   sizeClass?: string;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     setImgFailed(false);
+    setRetryCount(0);
   }, [photoURL]);
 
   const initial = (name || 'U').trim().charAt(0).toUpperCase() || 'U';
+  const attemptUrl =
+    photoURL && retryCount > 0
+      ? `${photoURL}${photoURL.includes('?') ? '&' : '?'}_nr_retry=${retryCount}`
+      : photoURL || '';
 
-  if (photoURL && !imgFailed) {
+  if (attemptUrl && !imgFailed) {
     return (
       <img
-        src={photoURL}
+        key={attemptUrl}
+        src={attemptUrl}
         alt={name || 'Account avatar'}
         referrerPolicy="no-referrer"
         decoding="async"
-        onError={() => setImgFailed(true)}
+        onError={() => {
+          if (retryCount < 1) {
+            setRetryCount(1);
+          } else {
+            setImgFailed(true);
+          }
+        }}
         className={`${sizeClass} rounded-full object-cover border border-light-outline-variant dark:border-dark-outline-variant shrink-0`}
       />
     );

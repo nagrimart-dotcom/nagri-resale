@@ -25,6 +25,7 @@ import { buildWhatsAppUrl, CATEGORIES } from '../data/seed';
 import { Language, MobileSheetType, RouteView } from '../types';
 import { AccountPanel } from './AccountPanel';
 import { useCategories } from './CategoriesContext';
+import { SafeImage } from './SafeImage';
 
 interface MobileBottomNavProps {
   route: RouteView;
@@ -224,14 +225,16 @@ export const MobileBottomNav = memo(function MobileBottomNav({
                           onClick={() => goSafe({ page: 'search', category: cat.name })}
                           className="min-h-[42px] px-2.5 rounded-[10px] bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant inline-flex items-center gap-2 text-[13px] font-semibold text-light-on-surface dark:text-dark-on-surface nr-btn-press cursor-pointer min-w-0"
                         >
-                          <img
-                            src={cat.image_url}
-                            alt=""
-                            loading="lazy"
-                            decoding="async"
-                            referrerPolicy="no-referrer"
-                            className="w-6 h-6 rounded-[6px] object-contain bg-pure-white shrink-0"
-                          />
+                          <span className="w-6 h-6 rounded-[6px] bg-pure-white shrink-0 overflow-hidden inline-flex items-center justify-center">
+                            <SafeImage
+                              src={cat.image_url}
+                              alt={cat.name}
+                              category={cat.name}
+                              compact={true}
+                              retryable={false}
+                              className="w-full h-full object-contain"
+                            />
+                          </span>
                           <span className="truncate">{cat.name}</span>
                         </button>
                       ))}

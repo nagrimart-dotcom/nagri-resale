@@ -47,8 +47,27 @@ export interface UploadImageResult {
   publicUrl: string;
 }
 
+const EXT_TO_MIME: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  avif: 'image/avif',
+};
+
+function resolveImageMimeType(file: File): string {
+  const raw = (file.type || '').toLowerCase().trim();
+  if (raw === 'image/jpg') return 'image/jpeg';
+  if (ALLOWED_IMAGE_MIME_TYPES.has(raw)) return raw;
+  const parts = (file.name || '').split('.');
+  const ext = parts.length > 1 ? parts[parts.length - 1].toLowerCase() : '';
+  return EXT_TO_MIME[ext] || '';
+}
+
 export function validateImageFile(file: File): string | null {
-  if (!ALLOWED_IMAGE_MIME_TYPES.has(file.type.toLowerCase())) {
+  const mime = resolveImageMimeType(file);
+  if (!mime) {
     return `"${file.name}" is not a supported image format. Use JPG, PNG, WebP, GIF, or AVIF.`;
   }
   if (file.size === 0) {
@@ -107,12 +126,17 @@ export async function optimizeCategoryImage(file: File): Promise<File> {
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, targetW, targetH);
 
-    const exportBlob = (type: string, quality: number) =>
+    const exportBlob = (type: string, quality?: number) =>
       new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
 
-    let blob = await exportBlob('image/webp', CATEGORY_OPTIMIZE_QUALITY);
-    let outExt = 'webp';
-    if (!blob || blob.type !== 'image/webp') {
+    // Use universally supported PNG (preserves transparency) or JPEG (opaque photos)
+    // so every browser — including older Safari, Brave, Firefox, and Android WebViews — decodes cleanly.
+    const preserveAlpha = mime === 'image/png' || mime === 'image/webp';
+    let blob = preserveAlpha
+      ? await exportBlob('image/png')
+      : await exportBlob('image/jpeg', CATEGORY_OPTIMIZE_QUALITY);
+    let outExt = preserveAlpha ? 'png' : 'jpg';
+    if (!blob) {
       blob = await exportBlob('image/jpeg', CATEGORY_OPTIMIZE_QUALITY);
       outExt = 'jpg';
     }
@@ -219,11 +243,13 @@ export async function uploadImageToFirebase(params: {
   const path = buildObjectPath(bucket, file, user.uid, folder);
   const storageRef = ref(storage, path);
 
+  const resolvedMime = resolveImageMimeType(file) || 'image/jpeg';
+
   try {
     await new Promise<void>((resolve, reject) => {
       const task = uploadBytesResumable(storageRef, file, {
-        contentType: file.type || 'application/octet-stream',
-        cacheControl: 'public,max-age=3600',
+        contentType: resolvedMime,
+        cacheControl: 'public,max-age=86400',
       });
 
       task.on(

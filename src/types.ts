@@ -63,3 +63,35 @@ export interface CategoryRecord {
   updated_at: string;
   created_by: string;
 }
+
+export type DeletionJobStatus = 'pending' | 'completed' | 'partial_failed' | 'failed' | 'not_needed';
+
+export interface DeletionJobRecord {
+  id: string;
+  productId: string;
+  productName: string;
+  imagePaths: string[];
+  skippedSharedPaths: string[];
+  failedPaths: string[];
+  dbDeleted: boolean;
+  githubStatus: DeletionJobStatus;
+  lastError: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductDeleteResult {
+  ok: boolean;
+  dbDeleted: boolean;
+  githubStatus: DeletionJobStatus;
+  deletedRepoPaths: string[];
+  alreadyMissingRepoPaths: string[];
+  skippedSharedPaths: string[];
+  failedRepoPaths: string[];
+  firebaseImageErrors: string[];
+  error?: string;
+  jobId?: string;
+  configured?: boolean;
+}
+

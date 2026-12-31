@@ -1,6 +1,8 @@
 import { FormEvent, memo, useEffect, useMemo, useState } from 'react';
-import { BadgeCheck, Heart, MessageCircle } from 'lucide-react';
+import { BadgeCheck, Heart, Loader2, MessageCircle, ShieldCheck, Trash2 } from 'lucide-react';
+import { useAuth } from '../components/AuthContext';
 import { PhotoCarousel } from '../components/PhotoCarousel';
+import { useProducts } from '../components/ProductsContext';
 import { SafeImage } from '../components/SafeImage';
 import { buildWhatsAppUrl, formatINR } from '../data/seed';
 import { t } from '../i18n';
@@ -23,6 +25,11 @@ export const ItemDetailPage = memo(function ItemDetailPage({
   const [preparedOffer, setPreparedOffer] = useState<{ amount: number; url: string } | null>(null);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const dict = t(lang);
+  const { user, isAdmin, adminChecking } = useAuth();
+  const { toggleSold, requestDeleteProduct, pendingToggleIds } = useProducts();
+
+  const canManage = Boolean(user && isAdmin && !adminChecking);
+  const isToggling = pendingToggleIds.has(item.id);
 
   const gallery = useMemo(() => {
     if (item.photos && item.photos.length > 0) {
@@ -33,11 +40,21 @@ export const ItemDetailPage = memo(function ItemDetailPage({
 
   useEffect(() => {
     setActiveImageIdx(0);
+    setOfferValue('');
+    setPreparedOffer(null);
   }, [item.id]);
+
+  // Clear prepared offer if the item switches to SOLD in real time
+  useEffect(() => {
+    if (item.sold && preparedOffer) {
+      setPreparedOffer(null);
+    }
+  }, [item.sold, preparedOffer]);
 
   const rows = useMemo<Array<[string, string | number]>>(() => {
     const specs = item.specs || {};
     const list: Array<[string, string | number]> = [
+      ['Status', item.sold ? 'SOLD' : 'Available'],
       ['Brand', item.brand],
       ['Year', item.year],
       ['Condition', item.condition],
@@ -76,6 +93,7 @@ export const ItemDetailPage = memo(function ItemDetailPage({
 
   const handleOfferSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (item.sold) return;
     const numericOffer = Number(offerValue.trim());
     if (!numericOffer || numericOffer < 100) return;
     const msg = `Hi Nagri Resale, my offer for ${item.name} (listed at ${formatINR(
@@ -90,20 +108,22 @@ export const ItemDetailPage = memo(function ItemDetailPage({
         {/* Left Column: Sticky Photo Panel */}
         <div className="lg:col-span-6 lg:sticky lg:top-16 flex flex-col gap-3 min-w-0">
           <div className="rounded-[20px] bg-pure-white border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center aspect-[4/3] sm:h-[380px] lg:h-[420px] max-h-[460px] relative overflow-hidden">
-            <PhotoCarousel
-              key={item.id}
-              photos={gallery}
-              alt={item.name}
-              category={item.category}
-              priority={true}
-              activeIndex={activeImageIdx}
-              onIndexChange={setActiveImageIdx}
-              variant="detail"
-              imageClassName="max-h-full w-full h-full object-contain"
-              slidePaddingClassName="p-4 sm:p-6"
-            />
+            <div className={`w-full h-full ${item.sold ? 'opacity-70 grayscale-[35%]' : ''}`}>
+              <PhotoCarousel
+                key={item.id}
+                photos={gallery}
+                alt={item.name}
+                category={item.category}
+                priority={true}
+                activeIndex={activeImageIdx}
+                onIndexChange={setActiveImageIdx}
+                variant="detail"
+                imageClassName="max-h-full w-full h-full object-contain"
+                slidePaddingClassName="p-4 sm:p-6"
+              />
+            </div>
             {item.sold && (
-              <span className="pointer-events-none absolute top-3 left-3 sm:top-4 sm:left-4 z-10 px-3 py-1 rounded-full bg-light-outline text-pure-white text-[13px] font-semibold">
+              <span className="pointer-events-none absolute top-3 left-3 sm:top-4 sm:left-4 z-20 px-3.5 py-1.5 rounded-full bg-dark-navy/90 text-pure-white text-[13px] font-bold uppercase tracking-widest shadow">
                 {dict.sold}
               </span>
             )}
@@ -158,7 +178,7 @@ export const ItemDetailPage = memo(function ItemDetailPage({
           )}
         </div>
 
-        {/* Right Column: Price, Details Table, Shop Card, WhatsApp & Offer */}
+        {/* Right Column: Price, Status, Super Admin Controls, Details Table, WhatsApp & Offer */}
         <div className="lg:col-span-6 flex flex-col gap-4 min-w-0">
           <div className="flex flex-col gap-2">
             <div className="flex flex-col min-[420px]:flex-row min-[420px]:items-start justify-between gap-2 min-[420px]:gap-4">
@@ -175,6 +195,52 @@ export const ItemDetailPage = memo(function ItemDetailPage({
             </p>
           </div>
 
+          {item.sold && (
+            <div
+              role="status"
+              className="rounded-[12px] bg-dark-navy text-pure-white px-4 py-3 flex items-center justify-between gap-3"
+            >
+              <span className="text-[14px] font-bold uppercase tracking-wider">
+                SOLD — No Longer Available for Purchase
+              </span>
+            </div>
+          )}
+
+          {canManage && (
+            <div className="rounded-[16px] bg-light-surface-container-low dark:bg-dark-surface-container border border-brand-navy/25 dark:border-dark-outline p-3.5 flex flex-col gap-2.5">
+              <div className="flex items-center gap-1.5 text-[12px] font-bold text-brand-navy dark:text-dark-primary uppercase tracking-wide">
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <span>Super Admin Controls</span>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  type="button"
+                  disabled={isToggling}
+                  onClick={() => {
+                    void toggleSold(item);
+                  }}
+                  className={`flex-1 min-h-[44px] px-4 rounded-[10px] text-[13px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 nr-btn-press ${
+                    item.sold
+                      ? 'bg-success-container text-on-success-container hover:opacity-90'
+                      : 'bg-brand-navy text-pure-white hover:opacity-90'
+                  }`}
+                >
+                  {isToggling && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
+                  <span>{item.sold ? 'Mark as AVAILABLE' : 'Mark as SOLD'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isToggling}
+                  onClick={() => requestDeleteProduct(item)}
+                  className="min-h-[44px] px-4 rounded-[10px] bg-light-error-container text-light-on-error-container text-[13px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-90 disabled:opacity-50 nr-btn-press"
+                >
+                  <Trash2 className="w-4 h-4 shrink-0" />
+                  <span>Delete Product</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Details Table */}
           <div className="rounded-[16px] bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden">
             <div className="px-4 py-3 bg-light-surface-container-low dark:bg-dark-surface-container border-b border-light-outline-variant dark:border-dark-outline-variant">
@@ -188,7 +254,15 @@ export const ItemDetailPage = memo(function ItemDetailPage({
                   <dt className="text-[14px] text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
                     {label}
                   </dt>
-                  <dd className="text-[13px] font-semibold text-light-on-surface dark:text-dark-on-surface text-right tabular-nums break-words min-w-0">
+                  <dd
+                    className={`text-[13px] font-semibold text-right tabular-nums break-words min-w-0 ${
+                      label === 'Status' && item.sold
+                        ? 'text-light-error dark:text-dark-error'
+                        : label === 'Status'
+                        ? 'text-success dark:text-emerald-400'
+                        : 'text-light-on-surface dark:text-dark-on-surface'
+                    }`}
+                  >
                     {value}
                   </dd>
                 </div>
@@ -196,7 +270,7 @@ export const ItemDetailPage = memo(function ItemDetailPage({
             </dl>
           </div>
 
-          {/* Primary Actions: Save Heart + Big WhatsApp CTA */}
+          {/* Primary Actions: Save Heart + Big WhatsApp CTA (disabled when SOLD) */}
           <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
             <button
               type="button"
@@ -212,21 +286,35 @@ export const ItemDetailPage = memo(function ItemDetailPage({
               <span>{isSaved ? 'Saved' : 'Save for later'}</span>
             </button>
 
-            <a
-              href={chatUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex-1 min-h-[50px] sm:min-h-[52px] px-5 sm:px-6 rounded-[10px] bg-whatsapp text-on-whatsapp text-[15px] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-95 nr-btn-press"
-            >
-              <MessageCircle className="w-[22px] h-[22px] shrink-0" />
-              <span>Chat with Nagri Resale</span>
-            </a>
+            {item.sold ? (
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                className="flex-1 min-h-[50px] sm:min-h-[52px] px-5 sm:px-6 rounded-[10px] bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-[15px] font-semibold inline-flex items-center justify-center gap-2 cursor-not-allowed opacity-75"
+              >
+                <MessageCircle className="w-[22px] h-[22px] shrink-0" />
+                <span>Sold Out — Contact Disabled</span>
+              </button>
+            ) : (
+              <a
+                href={chatUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 min-h-[50px] sm:min-h-[52px] px-5 sm:px-6 rounded-[10px] bg-whatsapp text-on-whatsapp text-[15px] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-95 nr-btn-press"
+              >
+                <MessageCircle className="w-[22px] h-[22px] shrink-0" />
+                <span>Chat with Nagri Resale</span>
+              </a>
+            )}
           </div>
 
-          {/* Make an Offer */}
+          {/* Make an Offer (disabled when SOLD) */}
           <form
             onSubmit={handleOfferSubmit}
-            className="rounded-[16px] bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-4 flex flex-col gap-2.5"
+            className={`rounded-[16px] bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-4 flex flex-col gap-2.5 ${
+              item.sold ? 'opacity-65' : ''
+            }`}
           >
             <label
               htmlFor="offer-input"
@@ -235,7 +323,9 @@ export const ItemDetailPage = memo(function ItemDetailPage({
               Make an offer
             </label>
             <p className="text-[14px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Enter your price and send directly to Nagri Resale on WhatsApp.
+              {item.sold
+                ? 'This item has been sold. Offers are disabled.'
+                : 'Enter your price and send directly to Nagri Resale on WhatsApp.'}
             </p>
             <div className="flex flex-col sm:flex-row gap-2">
               <input
@@ -244,23 +334,25 @@ export const ItemDetailPage = memo(function ItemDetailPage({
                 inputMode="numeric"
                 min={100}
                 step={100}
+                disabled={item.sold}
                 value={offerValue}
                 onChange={(e) => {
                   setOfferValue(e.target.value);
                   if (preparedOffer) setPreparedOffer(null);
                 }}
                 placeholder="Enter your offer (₹)"
-                className="flex-1 min-h-[48px] px-4 rounded-[10px] bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface text-[16px] tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                className="flex-1 min-h-[48px] px-4 rounded-[10px] bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface text-[16px] tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-orange disabled:cursor-not-allowed"
               />
               <button
                 type="submit"
-                className="min-h-[48px] px-6 rounded-[10px] bg-brand-orange text-on-brand-orange text-[15px] font-semibold hover:opacity-95 nr-btn-press cursor-pointer shrink-0"
+                disabled={item.sold}
+                className="min-h-[48px] px-6 rounded-[10px] bg-brand-orange text-on-brand-orange text-[15px] font-semibold hover:opacity-95 nr-btn-press cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Send Offer
               </button>
             </div>
 
-            {preparedOffer && (
+            {!item.sold && preparedOffer && (
               <div className="mt-1 p-3 rounded-[10px] bg-success-container text-on-success-container flex flex-wrap items-center justify-between gap-2 nr-fade-up">
                 <span className="text-[13px] font-semibold tabular-nums">
                   Offer ready: {formatINR(preparedOffer.amount)} for {item.name}

@@ -1,13 +1,16 @@
 import { FormEvent, memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  CloudUpload,
   FolderPlus,
   Image as ImageIcon,
   Loader2,
   Lock,
   LogOut,
   Moon,
+  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Sun,
@@ -21,17 +24,13 @@ import { CategoryFormModal } from '../components/CategoryFormModal';
 import { ListingImageManager } from '../components/ListingImageManager';
 import { ManageCategoriesSection } from '../components/ManageCategoriesSection';
 import { ManageSuperAdminsSection } from '../components/ManageSuperAdminsSection';
+import { useProducts } from '../components/ProductsContext';
 import { formatINR } from '../data/seed';
 import { CategoryRecord, ListingItem, MarketType, RouteView } from '../types';
 import { mergeCategoryNames } from '../utils/categories';
-import { deleteImageByUrl, isFirebaseStorageUrl } from '../utils/storage';
+import { checkGitHubBackendStatus } from '../utils/products';
 
 interface AdminPageProps {
-  items: ListingItem[];
-  onAddItem: (item: ListingItem) => void;
-  onToggleSold: (id: string) => void;
-  onUpdateItemImages: (id: string, photos: string[]) => void;
-  onDeleteItem: (id: string) => void;
   navigate: (next: RouteView) => void;
   isDark: boolean;
   onToggleDark: () => void;
@@ -44,11 +43,6 @@ const VEH_CATEGORIES = ['Bike', 'Scooter', 'Car', 'Cycle'];
 const LISTING_PAGE_SIZE = 15;
 
 const AdminPage = memo(function AdminPage({
-  items,
-  onAddItem,
-  onToggleSold,
-  onUpdateItemImages,
-  onDeleteItem,
   navigate,
   isDark,
   onToggleDark,
@@ -66,6 +60,19 @@ const AdminPage = memo(function AdminPage({
     logout,
   } = useAuth();
   const { categories: dynamicCategories, upsertCategoryLocal } = useCategories();
+  const {
+    items,
+    deletionJobs,
+    unsyncedSeedCount,
+    pendingToggleIds,
+    addProduct,
+    toggleSold,
+    updateImages,
+    requestDeleteProduct,
+    syncDefaultCatalog,
+    retryJob,
+    dismissJob,
+  } = useProducts();
   const [unlocked, setUnlocked] = useState(false);
   const [pin, setPin] = useState('');
   const [pinError, setPinError] = useState(false);
@@ -73,6 +80,10 @@ const AdminPage = memo(function AdminPage({
   const [visibleListings, setVisibleListings] = useState(LISTING_PAGE_SIZE);
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<CategoryRecord | null>(null);
+  const [publishing, setPublishing] = useState(false);
+  const [syncingCatalog, setSyncingCatalog] = useState(false);
+  const [retryingJobId, setRetryingJobId] = useState<string | null>(null);
+  const [githubConfigured, setGithubConfigured] = useState<boolean | null>(null);
 
   // Immediately lock the panel if auth is lost or user is not an authorized admin.
   useEffect(() => {
@@ -82,8 +93,21 @@ const AdminPage = memo(function AdminPage({
       setPinError(false);
       setCategoryModalOpen(false);
       setEditingCategory(null);
+      setGithubConfigured(null);
     }
   }, [user, isAdmin]);
+
+  // Check whether backend GitHub image deletion secrets are configured
+  useEffect(() => {
+    if (!user || !isAdmin || !unlocked) return;
+    let active = true;
+    void checkGitHubBackendStatus().then((res) => {
+      if (active) setGithubConfigured(res.configured);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user, isAdmin, unlocked]);
 
   const toastTimerRef = useRef<number | null>(null);
 
@@ -144,9 +168,10 @@ const AdminPage = memo(function AdminPage({
     setCategory(nextMarket === 'vehicles' ? 'Bike' : 'Phone');
   };
 
-  const handlePublishItem = (e: FormEvent) => {
+  const handlePublishItem = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !brand.trim() || isUploadingImages) return;
+    if (!name.trim() || !brand.trim() || isUploadingImages || publishing) return;
+    setPublishing(true);
     const newItem: ListingItem = {
       id: draftListingId,
       market,
@@ -166,15 +191,20 @@ const AdminPage = memo(function AdminPage({
       specs:
         market === 'electronics'
           ? {
-              storageRam: specStorage.trim() || 'Standard',
-              battery: specBattery.trim() || 'Tested',
+              storageRam: specStorage.trim() || 'Not specified',
+              battery: specBattery.trim() || 'Not specified',
             }
           : {
               km: specKm.trim() || 'Verified',
               rcInsurance: specRc.trim() || 'Valid RC',
             },
     };
-    onAddItem(newItem);
+    const res = await addProduct(newItem);
+    setPublishing(false);
+    if (!res.ok) {
+      showToast(res.error);
+      return;
+    }
     setName('');
     setBrand('');
     setYear('2022');
@@ -190,20 +220,20 @@ const AdminPage = memo(function AdminPage({
     setCheckedNote('');
     setUploadedPhotos([]);
     setDraftListingId(`item-${Date.now()}`);
-    showToast(`Published "${newItem.name}" to storefront.`);
+    showToast(`Published "${newItem.name}" live across storefront.`);
   };
 
   const handleDeleteListing = (item: ListingItem) => {
-    const urls = Array.from(new Set([...(item.photos || []), item.photo].filter(Boolean)));
-    const firebaseUrls = urls.filter((url) => isFirebaseStorageUrl(url));
-    if (firebaseUrls.length > 0) {
-      void Promise.allSettled(firebaseUrls.map((url) => deleteImageByUrl(url)));
-    }
     if (editingImagesItemId === item.id) {
       setEditingImagesItemId(null);
     }
-    onDeleteItem(item.id);
+    requestDeleteProduct(item);
   };
+
+  const actionableJobs = useMemo(
+    () => deletionJobs.filter((j) => j.githubStatus !== 'not_needed' && j.githubStatus !== 'completed'),
+    [deletionJobs]
+  );
 
   const categories = useMemo(
     () =>
@@ -487,6 +517,24 @@ const AdminPage = memo(function AdminPage({
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {unsyncedSeedCount > 0 && (
+                  <button
+                    type="button"
+                    disabled={syncingCatalog}
+                    onClick={() => {
+                      setSyncingCatalog(true);
+                      void syncDefaultCatalog().finally(() => setSyncingCatalog(false));
+                    }}
+                    className="min-h-[44px] px-4 rounded-[10px] bg-brand-navy text-pure-white text-[13px] font-semibold inline-flex items-center gap-1.5 hover:opacity-95 disabled:opacity-60 cursor-pointer nr-btn-press shrink-0 whitespace-nowrap"
+                  >
+                    {syncingCatalog ? (
+                      <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                    ) : (
+                      <CloudUpload className="w-[18px] h-[18px] shrink-0" />
+                    )}
+                    <span>Sync {unsyncedSeedCount} to Live DB</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -522,6 +570,87 @@ const AdminPage = memo(function AdminPage({
                 </button>
               </div>
             </div>
+
+            {githubConfigured === false && (
+              <div
+                role="status"
+                className="rounded-[12px] bg-light-surface-container dark:bg-dark-surface-container border border-brand-orange/50 px-4 py-3 flex items-start gap-2.5 text-[13px] text-light-on-surface dark:text-dark-on-surface"
+              >
+                <AlertTriangle className="w-5 h-5 text-brand-orange shrink-0 mt-0.5" />
+                <span className="leading-[19px]">
+                  <strong>GitHub Image Deletion Secrets Missing:</strong> Real-time SOLD/AVAILABLE
+                  and database deletion are active, but deleting image files from GitHub requires{' '}
+                  <code>GITHUB_TOKEN</code>, <code>GITHUB_REPO_OWNER</code>, and{' '}
+                  <code>GITHUB_REPO_NAME</code> in your backend/Cloudflare Worker secrets.
+                </span>
+              </div>
+            )}
+
+            {actionableJobs.length > 0 && (
+              <div className="rounded-[16px] bg-light-surface dark:bg-dark-surface border border-light-error/40 p-4 sm:p-5 flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <AlertTriangle className="w-5 h-5 text-light-error shrink-0" />
+                    <h2 className="font-headline text-[16px] font-bold text-light-on-surface dark:text-dark-on-surface">
+                      Pending / Failed GitHub Image Deletions ({actionableJobs.length})
+                    </h2>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-2">
+                  {actionableJobs.map((job) => {
+                    const isRetrying = retryingJobId === job.id;
+                    return (
+                      <div
+                        key={job.id}
+                        className="rounded-[12px] bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0 flex flex-col gap-0.5 text-[13px]">
+                          <p className="font-semibold text-light-on-surface dark:text-dark-on-surface truncate">
+                            {job.productName} • Status: {job.githubStatus}
+                          </p>
+                          <p className="text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant break-all">
+                            Paths: {(job.failedPaths.length > 0 ? job.failedPaths : job.imagePaths).join(', ')}
+                          </p>
+                          {job.lastError && (
+                            <p className="text-[12px] text-light-error dark:text-dark-error break-words">
+                              {job.lastError}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={isRetrying}
+                            onClick={() => {
+                              setRetryingJobId(job.id);
+                              void retryJob(job).finally(() => setRetryingJobId(null));
+                            }}
+                            className="min-h-[38px] px-3 rounded-[8px] bg-brand-navy text-pure-white text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 nr-btn-press"
+                          >
+                            {isRetrying ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                            ) : (
+                              <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                            )}
+                            <span>Retry</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isRetrying}
+                            onClick={() => {
+                              void dismissJob(job.id);
+                            }}
+                            className="min-h-[38px] px-3 rounded-[8px] border border-light-outline-variant dark:border-dark-outline-variant text-[12px] font-semibold cursor-pointer hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high nr-btn-press"
+                          >
+                            Dismiss
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
               {/* Add Item Form */}
@@ -711,10 +840,17 @@ const AdminPage = memo(function AdminPage({
 
                 <button
                   type="submit"
-                  disabled={isUploadingImages}
-                  className="min-h-[50px] rounded-[10px] bg-brand-navy text-pure-white text-[15px] font-semibold hover:opacity-95 disabled:opacity-60 nr-btn-press cursor-pointer"
+                  disabled={isUploadingImages || publishing}
+                  className="min-h-[50px] rounded-[10px] bg-brand-navy text-pure-white text-[15px] font-semibold hover:opacity-95 disabled:opacity-60 nr-btn-press cursor-pointer inline-flex items-center justify-center gap-2"
                 >
-                  {isUploadingImages ? 'Uploading photos...' : 'Publish Item'}
+                  {publishing && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
+                  <span>
+                    {isUploadingImages
+                      ? 'Uploading photos...'
+                      : publishing
+                      ? 'Publishing...'
+                      : 'Publish Item'}
+                  </span>
                 </button>
               </form>
 
@@ -777,16 +913,23 @@ const AdminPage = memo(function AdminPage({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => onToggleSold(item.id)}
-                                className="min-h-[38px] px-3 rounded-[6px] bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary text-[12px] font-semibold cursor-pointer whitespace-nowrap nr-btn-press"
+                                disabled={pendingToggleIds.has(item.id)}
+                                onClick={() => {
+                                  void toggleSold(item);
+                                }}
+                                className="min-h-[38px] px-3 rounded-[6px] bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary text-[12px] font-semibold cursor-pointer whitespace-nowrap nr-btn-press disabled:opacity-60 inline-flex items-center gap-1"
                               >
-                                {item.sold ? 'Available' : 'Mark Sold'}
+                                {pendingToggleIds.has(item.id) && (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                                )}
+                                <span>{item.sold ? 'Mark Available' : 'Mark SOLD'}</span>
                               </button>
                               <button
                                 type="button"
+                                disabled={pendingToggleIds.has(item.id)}
                                 onClick={() => handleDeleteListing(item)}
                                 aria-label={`Delete ${item.name}`}
-                                className="w-[38px] h-[38px] rounded-[6px] bg-light-error-container text-light-on-error-container inline-flex items-center justify-center cursor-pointer hover:opacity-90 nr-btn-press"
+                                className="w-[38px] h-[38px] rounded-[6px] bg-light-error-container text-light-on-error-container inline-flex items-center justify-center cursor-pointer hover:opacity-90 disabled:opacity-50 nr-btn-press"
                               >
                                 <Trash2 className="w-[18px] h-[18px]" />
                               </button>
@@ -800,8 +943,7 @@ const AdminPage = memo(function AdminPage({
                                 listingId={item.id}
                                 images={currentImages}
                                 onChange={(nextImages) => {
-                                  onUpdateItemImages(item.id, nextImages);
-                                  showToast(`Updated images for "${item.name}".`);
+                                  void updateImages(item, nextImages);
                                 }}
                                 label="Listing Photos"
                               />

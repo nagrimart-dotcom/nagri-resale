@@ -16,8 +16,19 @@
    - Only verified admins (Master Super Admin – Owner, bootstrapped owner email `nagrimart@gmail.com`, or emails in `/authorized_admins`) may create, update, or delete categories.
    - Every `image_url` must start with `https://` and stay within 1024 characters.
    - `id`, `created_by`, and `created_at` are immutable after creation; `updated_at` must equal `request.time`.
+5. **Product Listings (`/products/{productId}`)**:
+   - Publicly readable catalog items (zero PII).
+   - Only verified Super Admins may create, update (SOLD/AVAILABLE toggle, images, or full edit), or permanently delete products.
+   - `photo` must be empty, `https://...`, or strictly inside `/assets/products/...`. `photos` array is bounded to max 8 entries.
+   - `id`, `createdBy`, and `createdAt` are immutable after creation; `updatedBy` must equal `request.auth.uid` and `updatedAt` must equal `request.time`.
+6. **Deleted Product Tombstones (`/deleted_products/{productId}`)**:
+   - Publicly readable minimal tombstones (`id`, `deletedBy`, `deletedAt`) preventing deleted seed listings from reappearing from local cache or static bundle.
+   - Only verified Super Admins may create or remove tombstones; updates are forbidden.
+7. **Deletion Jobs (`/deletion_jobs/{jobId}`)**:
+   - Admin-only workflow log tracking pending, completed, partial_failed, failed, and not_needed GitHub image deletions.
+   - Ordinary visitors and non-admin signed-in users cannot read, list, create, update, or delete deletion jobs.
 
-## 2. The "Dirty Dozen" Attack Payloads
+## 2. The "Dirty Dozen" + Product Management Attack Payloads
 1. Unauthenticated read of `/users/uid123` → `PERMISSION_DENIED`.
 2. Non-owner verified user read of `/users/victimUid` → `PERMISSION_DENIED`.
 3. Non-admin `list` query on `/users` → `PERMISSION_DENIED`.
@@ -30,3 +41,9 @@
 10. Non-admin creating a category `/categories/cat1` → `PERMISSION_DENIED`.
 11. Admin creating a category with `image_url: "javascript:alert(1)"` or > 1024 chars → `PERMISSION_DENIED`.
 12. Poisoned 1.5KB document ID on `/categories/<1500 chars>` → `PERMISSION_DENIED`.
+13. Non-admin toggling `sold: true` on `/products/hatchback-swift` → `PERMISSION_DENIED`.
+14. Non-admin deleting `/products/hatchback-swift` → `PERMISSION_DENIED`.
+15. Non-admin creating tombstone `/deleted_products/hatchback-swift` → `PERMISSION_DENIED`.
+16. Non-admin reading/listing `/deletion_jobs` → `PERMISSION_DENIED`.
+17. Admin injecting shadow field `secret: "x"` or > 8 photos on `/products/p1` → `PERMISSION_DENIED`.
+18. Admin storing `photo: "javascript:alert(1)"` or path traversal `/assets/products/../../etc/passwd` → `PERMISSION_DENIED`.

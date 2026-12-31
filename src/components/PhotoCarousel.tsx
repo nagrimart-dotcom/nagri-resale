@@ -232,9 +232,16 @@ export const PhotoCarousel = memo(function PhotoCarousel({
     const singleSrc = photos[0] || '';
     if (onPhotoClick) {
       return (
-        <button
-          type="button"
+        <div
+          role="button"
+          tabIndex={0}
           onClick={onPhotoClick}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onPhotoClick();
+            }
+          }}
           className={`block w-full h-full cursor-pointer rounded-[8px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange ${slidePaddingClassName}`}
           aria-label={alt}
         >
@@ -245,7 +252,7 @@ export const PhotoCarousel = memo(function PhotoCarousel({
             priority={priority}
             className={imageClassName}
           />
-        </button>
+        </div>
       );
     }
     return (
@@ -299,12 +306,7 @@ export const PhotoCarousel = memo(function PhotoCarousel({
               src={src}
               alt={`${alt} — photo ${idx + 1}`}
               category={category}
-              priority={
-                isDetail ||
-                idx === currentIndex ||
-                idx === (currentIndex + 1) % photos.length ||
-                (priority && idx === 0)
-              }
+              priority={true}
               className={imageClassName}
             />
           </div>

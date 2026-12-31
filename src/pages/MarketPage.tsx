@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useCategories } from '../components/CategoriesContext';
 import { ItemCard } from '../components/ItemCard';
+import { SafeImage } from '../components/SafeImage';
 import { CATEGORIES } from '../data/seed';
 import { t } from '../i18n';
 import { Language, ListingItem, MarketType, RouteView } from '../types';
@@ -191,12 +192,12 @@ export const MarketPage = memo(function MarketPage({
               >
                 <div className="flex flex-col items-center gap-2 min-w-0">
                   <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-pure-white border border-light-outline-variant inline-flex items-center justify-center shrink-0 overflow-hidden p-1">
-                    <img
+                    <SafeImage
                       src={c.image_url}
                       alt={c.name}
-                      loading="lazy"
-                      decoding="async"
-                      referrerPolicy="no-referrer"
+                      category={c.name}
+                      compact={true}
+                      showRetryButton={false}
                       className="w-full h-full object-contain"
                     />
                   </div>

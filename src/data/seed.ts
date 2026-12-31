@@ -1,4 +1,4 @@
-import { ListingItem, MarketType } from '../types';
+import type { ListingItem, MarketType } from '../types';
 
 export const WHATSAPP_NUMBER = '919303182506';
 

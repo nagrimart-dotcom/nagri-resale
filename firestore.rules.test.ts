@@ -1,5 +1,5 @@
 /**
- * Static verification checklist for Nagri Resale's "Dirty Dozen" Firestore payloads.
+ * Static verification checklist for Nagri Resale's Firestore security payloads.
  * Run in Firebase Emulator Suite when testing locally with @firebase/rules-unit-testing.
  */
 export const DIRTY_DOZEN_CASES = [
@@ -15,4 +15,10 @@ export const DIRTY_DOZEN_CASES = [
   { id: 10, name: 'Non-admin creating category', expected: 'PERMISSION_DENIED' },
   { id: 11, name: 'Non-https image_url in category', expected: 'PERMISSION_DENIED' },
   { id: 12, name: 'Poisoned 1500-char category ID', expected: 'PERMISSION_DENIED' },
+  { id: 13, name: 'Non-admin updating sold status on /products/hatchback-swift', expected: 'PERMISSION_DENIED' },
+  { id: 14, name: 'Non-admin deleting /products/hatchback-swift', expected: 'PERMISSION_DENIED' },
+  { id: 15, name: 'Non-admin creating /deleted_products tombstone', expected: 'PERMISSION_DENIED' },
+  { id: 16, name: 'Non-admin reading or listing /deletion_jobs', expected: 'PERMISSION_DENIED' },
+  { id: 17, name: 'Shadow field or >8 photos on /products create', expected: 'PERMISSION_DENIED' },
+  { id: 18, name: 'Path traversal or javascript: URL in product photo', expected: 'PERMISSION_DENIED' },
 ] as const;

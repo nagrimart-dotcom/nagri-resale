@@ -1,6 +1,6 @@
 import { memo } from 'react';
 
-export const LOGO_SRC = '/assets/aistudio/Picsart_26-12-27_10-54-26-987_60742792.png';
+export const LOGO_SRC = '/assets/brand/nagri-resale-logo.png';
 
 interface BrandLogoProps {
   className?: string;
@@ -14,7 +14,8 @@ export const BrandLogo = memo(function BrandLogo({
       <img
         src={LOGO_SRC}
         alt="Nagri Resale — Buy, Sell, Resale"
-        decoding="async"
+        loading="eager"
+        decoding="sync"
         className={`${className} max-w-full object-contain select-none`}
       />
     </span>

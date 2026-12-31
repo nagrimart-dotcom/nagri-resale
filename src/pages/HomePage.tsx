@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useCategories } from '../components/CategoriesContext';
 import { ItemCard } from '../components/ItemCard';
+import { SafeImage } from '../components/SafeImage';
 import { buildWhatsAppUrl } from '../data/seed';
 import { t } from '../i18n';
 import { Language, ListingItem, RouteView } from '../types';
@@ -245,12 +246,12 @@ export const HomePage = memo(function HomePage({
                 >
                   <div className="flex flex-col items-center gap-2 w-full min-w-0">
                     <div className="w-full aspect-square max-h-24 rounded-[12px] bg-pure-white border border-light-outline-variant/60 flex items-center justify-center overflow-hidden p-1.5">
-                      <img
+                      <SafeImage
                         src={cat.image_url}
                         alt={cat.name}
-                        loading="lazy"
-                        decoding="async"
-                        referrerPolicy="no-referrer"
+                        category={cat.name}
+                        compact={true}
+                        showRetryButton={false}
                         className="w-full h-full object-contain"
                       />
                     </div>

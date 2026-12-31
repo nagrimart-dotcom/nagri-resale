@@ -46,6 +46,14 @@ service cloud.firestore {
       return url is string && url.size() <= 1024 && url.matches('^https://.*');
     }
 
+    function isValidProductImageUrl(url) {
+      return url is string && url.size() <= 1024 && (
+        url == '' ||
+        url.matches('^https://.*') ||
+        (url.matches('^/assets/products/[a-zA-Z0-9._\\-/]+$') && !url.matches('.*\\.\\..*'))
+      );
+    }
+
     function isMasterSuperAdmin() {
       return isVerifiedUser() && authEmailLower() == 'sarvagyamishra70@gmail.com';
     }
@@ -98,6 +106,80 @@ service cloud.firestore {
         isValidId(data.created_by) &&
         data.created_at is timestamp &&
         data.updated_at is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'id', 'market', 'category', 'name', 'brand', 'year', 'price', 'condition',
+          'checked', 'checkedNote', 'photo', 'photos', 'sold', 'problems', 'reason',
+          'specs', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'market', 'category', 'name', 'brand', 'year', 'price', 'condition',
+          'checked', 'checkedNote', 'photo', 'photos', 'sold', 'problems', 'reason',
+          'specs', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.market in ['electronics', 'vehicles'] &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 100 &&
+        data.year is int && data.year >= 1950 && data.year <= 2100 &&
+        (data.price is int || data.price is float) && data.price >= 0 && data.price <= 100000000 &&
+        data.condition is string && data.condition.size() >= 1 && data.condition.size() <= 80 &&
+        data.checked is bool &&
+        data.checkedNote is string && data.checkedNote.size() <= 300 &&
+        isValidProductImageUrl(data.photo) &&
+        data.photos is list && data.photos.size() <= 8 &&
+        (data.photos.size() == 0 || isValidProductImageUrl(data.photos[0])) &&
+        data.sold is bool &&
+        data.problems is string && data.problems.size() <= 300 &&
+        data.reason is string && data.reason.size() <= 300 &&
+        data.specs is map && data.specs.size() <= 9 &&
+        data.specs.keys().hasOnly([
+          'model', 'storageRam', 'battery', 'warranty', 'boxBill',
+          'km', 'owners', 'fuel', 'rcInsurance'
+        ]) &&
+        isValidId(data.createdBy) &&
+        isValidId(data.updatedBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDeletedProduct(data) {
+      return data.keys().hasAll(['id', 'deletedBy', 'deletedAt']) &&
+        data.keys().hasOnly(['id', 'deletedBy', 'deletedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.deletedBy) &&
+        data.deletedAt is timestamp;
+    }
+
+    function isValidDeletionJob(data) {
+      return data.keys().hasAll([
+          'id', 'productId', 'productName', 'imagePaths', 'skippedSharedPaths',
+          'failedPaths', 'dbDeleted', 'githubStatus', 'lastError',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'productId', 'productName', 'imagePaths', 'skippedSharedPaths',
+          'failedPaths', 'dbDeleted', 'githubStatus', 'lastError',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.productId) &&
+        data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 160 &&
+        data.imagePaths is list && data.imagePaths.size() <= 8 &&
+        (data.imagePaths.size() == 0 || (data.imagePaths[0] is string && data.imagePaths[0].size() <= 300)) &&
+        data.skippedSharedPaths is list && data.skippedSharedPaths.size() <= 8 &&
+        (data.skippedSharedPaths.size() == 0 || (data.skippedSharedPaths[0] is string && data.skippedSharedPaths[0].size() <= 300)) &&
+        data.failedPaths is list && data.failedPaths.size() <= 8 &&
+        (data.failedPaths.size() == 0 || (data.failedPaths[0] is string && data.failedPaths[0].size() <= 300)) &&
+        data.dbDeleted is bool &&
+        data.githubStatus in ['pending', 'completed', 'partial_failed', 'failed', 'not_needed'] &&
+        data.lastError is string && data.lastError.size() <= 500 &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
     }
 
     // -------------------------------------------------------------------------
@@ -189,6 +271,94 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'image_url', 'updated_at']);
 
       allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /products/{productId} (Public Real-Time Catalog, Admin Writes)
+    // -------------------------------------------------------------------------
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if resource.data.name is string && resource.data.market in ['electronics', 'vehicles'];
+
+      allow create: if isAdmin() &&
+        isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().id == productId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time && (
+          // Action 1: Toggle SOLD / AVAILABLE status
+          incoming().diff(existing()).affectedKeys().hasOnly(['sold', 'updatedBy', 'updatedAt']) ||
+          // Action 2: Update product photos
+          incoming().diff(existing()).affectedKeys().hasOnly(['photo', 'photos', 'updatedBy', 'updatedAt']) ||
+          // Action 3: Full Super Admin listing edit
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'market', 'category', 'name', 'brand', 'year', 'price', 'condition',
+            'checked', 'checkedNote', 'photo', 'photos', 'sold', 'problems', 'reason',
+            'specs', 'updatedBy', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /deleted_products/{productId} (Public Deletion Tombstones)
+    // -------------------------------------------------------------------------
+    match /deleted_products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if resource.data.id is string;
+
+      allow create: if isAdmin() &&
+        isValidId(productId) &&
+        isValidDeletedProduct(incoming()) &&
+        incoming().id == productId &&
+        incoming().deletedBy == request.auth.uid &&
+        incoming().deletedAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /deletion_jobs/{jobId} (Admin-Only Image Deletion Tracking)
+    // -------------------------------------------------------------------------
+    match /deletion_jobs/{jobId} {
+      allow get: if isAdmin() && isValidId(jobId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidId(jobId) &&
+        isValidDeletionJob(incoming()) &&
+        incoming().id == jobId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(jobId) &&
+        isValidDeletionJob(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().productId == existing().productId &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'dbDeleted', 'githubStatus', 'failedPaths', 'skippedSharedPaths', 'lastError', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(jobId);
     }
   }
 }

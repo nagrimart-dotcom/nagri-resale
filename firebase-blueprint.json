@@ -118,6 +118,211 @@
         }
       },
       "required": ["id", "name", "description", "image_url", "created_by", "created_at", "updated_at"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Real-time storefront product listing with centralized SOLD status, writable only by verified Super Admins.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "market": {
+          "type": "string",
+          "enum": ["electronics", "vehicles"]
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "year": {
+          "type": "integer"
+        },
+        "price": {
+          "type": "number"
+        },
+        "condition": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "checked": {
+          "type": "boolean"
+        },
+        "checkedNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "photo": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "photos": {
+          "type": "array",
+          "description": "Up to 8 product image URLs or first-party /assets/products/ paths."
+        },
+        "sold": {
+          "type": "boolean"
+        },
+        "problems": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "specs": {
+          "type": "object"
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "market",
+        "category",
+        "name",
+        "brand",
+        "year",
+        "price",
+        "condition",
+        "checked",
+        "checkedNote",
+        "photo",
+        "photos",
+        "sold",
+        "problems",
+        "reason",
+        "specs",
+        "createdBy",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DeletedProduct": {
+      "title": "DeletedProduct",
+      "description": "Minimal deletion tombstone preventing cached or bundled seed items from reappearing after permanent deletion.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deletedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deletedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "deletedBy", "deletedAt"]
+    },
+    "DeletionJob": {
+      "title": "DeletionJob",
+      "description": "Admin-only tracking record for permanent product deletion and GitHub image cleanup status.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "imagePaths": {
+          "type": "array",
+          "description": "Exclusive GitHub repository image paths scheduled for deletion (max 8)."
+        },
+        "skippedSharedPaths": {
+          "type": "array",
+          "description": "Shared repository image paths preserved because another listing references them (max 8)."
+        },
+        "failedPaths": {
+          "type": "array",
+          "description": "Paths that failed GitHub API deletion and can be retried (max 8)."
+        },
+        "dbDeleted": {
+          "type": "boolean"
+        },
+        "githubStatus": {
+          "type": "string",
+          "enum": ["pending", "completed", "partial_failed", "failed", "not_needed"]
+        },
+        "lastError": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "productId",
+        "productName",
+        "imagePaths",
+        "skippedSharedPaths",
+        "failedPaths",
+        "dbDeleted",
+        "githubStatus",
+        "lastError",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -132,6 +337,18 @@
     "/categories/{categoryId}": {
       "schema": { "$ref": "Category" },
       "description": "Publicly readable storefront categories writable only by authorized admins."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "Product" },
+      "description": "Publicly readable product catalog with centralized sold status, writable only by verified Super Admins."
+    },
+    "/deleted_products/{productId}": {
+      "schema": { "$ref": "DeletedProduct" },
+      "description": "Publicly readable deletion tombstones ensuring permanently deleted seed items never reappear."
+    },
+    "/deletion_jobs/{jobId}": {
+      "schema": { "$ref": "DeletionJob" },
+      "description": "Admin-only workflow log for GitHub repository image deletions and retries."
     }
   }
 }

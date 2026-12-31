@@ -1,14 +1,18 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DeleteProductModal } from './components/DeleteProductModal';
 import { Footer } from './components/Footer';
+import { GlobalToast } from './components/GlobalToast';
 import { HeaderNav } from './components/HeaderNav';
 import { MobileBottomNav } from './components/MobileBottomNav';
-import { DEFAULT_ITEMS, DEFAULT_SAVED_IDS, SIDDHI_PHONE_BATCH_IDS } from './data/seed';
+import { useProducts } from './components/ProductsContext';
+import { DEFAULT_SAVED_IDS } from './data/seed';
 import { HomePage } from './pages/HomePage';
 import { ItemDetailPage } from './pages/ItemDetailPage';
 import { MarketPage } from './pages/MarketPage';
+import { ProductUnavailablePage } from './pages/ProductUnavailablePage';
 import { SavedItemsPage } from './pages/SavedItemsPage';
 import { SearchResultsPage } from './pages/SearchResultsPage';
-import { Language, ListingItem, MobileSheetType, NavigateOptions, RouteView } from './types';
+import { Language, MobileSheetType, NavigateOptions, RouteView } from './types';
 import {
   getDocumentTitle,
   HistoryEntryState,
@@ -42,7 +46,7 @@ function safeWrite(key: string, value: unknown): void {
 
 function RouteFallback() {
   return (
-    <div className="min-h-dvh flex items-center justify-center bg-light-background dark:bg-dark-background">
+    <div className="min-h-[40vh] flex-1 flex items-center justify-center bg-light-background dark:bg-dark-background">
       <div
         className="w-8 h-8 rounded-full border-2 border-brand-navy/20 dark:border-light-blue/25 border-t-brand-orange animate-spin"
         role="status"
@@ -53,59 +57,14 @@ function RouteFallback() {
 }
 
 export default function App() {
-  const [items, setItems] = useState<ListingItem[]>(() => {
-    const stored = safeRead<ListingItem[] | null>('nr_items', null);
-    if (!Array.isArray(stored) || stored.length === 0) return DEFAULT_ITEMS;
-    const defaultById = new Map(DEFAULT_ITEMS.map((item) => [item.id, item]));
-    const hydrated = stored.map((item) => {
-      const fallback = defaultById.get(item.id);
-      if (fallback && item.photo?.startsWith('https://lh3.googleusercontent.com/aida/')) {
-        return {
-          ...item,
-          photo: fallback.photo,
-          photos: item.photos && item.photos.length > 0 ? item.photos : fallback.photos,
-        };
-      }
-      if (item.id === 'maruti-ciaz-delta-2017') {
-        const hasLegacyHeavyPhotos =
-          item.photo?.includes('/assets/aistudio/10003555') ||
-          item.photos?.some((p) => p.includes('/assets/aistudio/10003555'));
-        const needsFuelUpdate = item.specs?.fuel === 'Ask on WhatsApp';
-        if (hasLegacyHeavyPhotos || needsFuelUpdate) {
-          return {
-            ...item,
-            photo: hasLegacyHeavyPhotos && fallback ? fallback.photo : item.photo,
-            photos: hasLegacyHeavyPhotos && fallback ? fallback.photos : item.photos,
-            specs: needsFuelUpdate
-              ? {
-                  ...item.specs,
-                  fuel: 'Diesel',
-                }
-              : item.specs,
-          };
-        }
-      }
-      return item;
-    });
-    let next = hydrated;
-    const ciazId = 'maruti-ciaz-delta-2017';
-    const ciazSeed = defaultById.get(ciazId);
-    const alreadySeeded = safeRead<boolean>('nr_seed_ciaz_2017', false);
-    if (ciazSeed && !alreadySeeded && !next.some((item) => item.id === ciazId)) {
-      next = [ciazSeed, ...next];
-    }
-    const alreadySeededPhones = safeRead<boolean>('nr_seed_phones_12_v1', false);
-    if (!alreadySeededPhones) {
-      const existingIds = new Set(next.map((item) => item.id));
-      const missingPhones = SIDDHI_PHONE_BATCH_IDS.map((id) => defaultById.get(id)).filter(
-        (item): item is ListingItem => item !== undefined && !existingIds.has(item.id)
-      );
-      if (missingPhones.length > 0) {
-        next = [...next, ...missingPhones];
-      }
-    }
-    return next;
-  });
+  const {
+    items,
+    deletedIds,
+    productsReady,
+    deleteModalItem,
+    closeDeleteModal,
+    confirmDeleteProduct,
+  } = useProducts();
 
   const [savedIds, setSavedIds] = useState<string[]>(() => {
     const stored = safeRead<string[] | null>('nr_saved', null);
@@ -126,14 +85,27 @@ export default function App() {
   const pendingBackTimerRef = useRef<number | null>(null);
   const mountedRef = useRef(false);
 
+  // Clear legacy localStorage product cache so stale local items can never resurrect deleted products
+  useEffect(() => {
+    try {
+      localStorage.removeItem('nr_items');
+    } catch {
+      // ignore storage access errors
+    }
+  }, []);
+
+  // Automatically remove permanently deleted products from Saved Items in real time
+  useEffect(() => {
+    if (deletedIds.size === 0) return;
+    setSavedIds((prev) => {
+      const next = prev.filter((id) => !deletedIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [deletedIds]);
+
   useEffect(() => {
     navStateRef.current = navState;
   }, [navState]);
-
-  useEffect(() => {
-    if (!mountedRef.current) return;
-    safeWrite('nr_items', items);
-  }, [items]);
 
   useEffect(() => {
     if (!mountedRef.current) return;
@@ -160,8 +132,6 @@ export default function App() {
 
   useEffect(() => {
     mountedRef.current = true;
-    safeWrite('nr_seed_ciaz_2017', true);
-    safeWrite('nr_seed_phones_12_v1', true);
   }, []);
 
   // Manage manual scroll restoration and single global popstate listener
@@ -202,7 +172,6 @@ export default function App() {
         return;
       }
 
-      // External or untagged history entry: derive route safely from URL
       const fallbackRoute = normalizeRoute(
         urlToRoute(window.location.pathname, window.location.search)
       );
@@ -281,8 +250,6 @@ export default function App() {
       }
 
       if (current.sheet !== null) {
-        // Switching between Categories and Profile sheets replaces the popup entry
-        // so one Back press closes the popup cleanly.
         const switched: HistoryEntryState = {
           __nr: true,
           idx: current.idx,
@@ -323,10 +290,6 @@ export default function App() {
       const current = navStateRef.current;
       const sameRoute = routesEqual(current.route, next);
 
-      // Navigating while a bottom sheet is open:
-      // - Same route: pop the sheet entry and scroll smoothly to top.
-      // - Different route: replace the sheet entry so Back returns to the underlying
-      //   page instead of reopening the closed sheet.
       if (current.sheet !== null) {
         if (sameRoute) {
           closeSheet();
@@ -349,7 +312,6 @@ export default function App() {
         return;
       }
 
-      // Same route with no open sheet: never push duplicate entries
       if (sameRoute) {
         if (!options?.replace) {
           window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -371,7 +333,6 @@ export default function App() {
         return;
       }
 
-      // Save current scroll position before pushing the next page
       window.history.replaceState(
         { ...current, scrollY: window.scrollY },
         '',
@@ -395,17 +356,14 @@ export default function App() {
 
   const goBack = useCallback(() => {
     const current = navStateRef.current;
-    // Priority 1: close open modal/sheet first
     if (current.sheet !== null) {
       closeSheet();
       return;
     }
-    // Priority 2: navigate back through internal browser history
     if (current.idx > 0) {
       triggerHistoryBack();
       return;
     }
-    // Fallback when on a root entry with no prior internal history
     if (current.route.page !== 'home') {
       navigate({ page: 'home' }, { replace: true });
     }
@@ -425,41 +383,17 @@ export default function App() {
     setLang((l) => (l === 'en' ? 'hi' : 'en'));
   }, []);
 
-  const handleAddItem = useCallback((newItem: ListingItem) => {
-    setItems((prev) => [newItem, ...prev]);
-  }, []);
-
-  const handleToggleSold = useCallback((id: string) => {
-    setItems((prev) => prev.map((item) => (item.id === id ? { ...item, sold: !item.sold } : item)));
-  }, []);
-
-  const handleUpdateItemImages = useCallback((id: string, photos: string[]) => {
-    const cleanPhotos = photos.filter(Boolean);
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              photo: cleanPhotos[0] || '',
-              photos: cleanPhotos.length > 0 ? cleanPhotos : undefined,
-            }
-          : item
-      )
-    );
-  }, []);
-
-  const handleDeleteItem = useCallback((id: string) => {
-    setItems((prev) => prev.filter((item) => item.id !== id));
-    setSavedIds((prev) => prev.filter((savedId) => savedId !== id));
-  }, []);
-
+  // Never fall back to items[0] — deleted or unknown IDs must show "Product No Longer Available"
   const activeItem = useMemo(
-    () => (route.page === 'item' ? items.find((i) => i.id === route.id) || items[0] : undefined),
+    () => (route.page === 'item' ? items.find((i) => i.id === route.id) : undefined),
     [route, items]
   );
 
   useEffect(() => {
-    document.title = getDocumentTitle(route, activeItem?.name);
+    document.title = getDocumentTitle(
+      route,
+      route.page === 'item' ? activeItem?.name || 'Product No Longer Available' : undefined
+    );
   }, [route, activeItem?.name]);
 
   const pageKey =
@@ -474,16 +408,18 @@ export default function App() {
       <Suspense fallback={<RouteFallback />}>
         <div className="nr-page-enter">
           <AdminPage
-            items={items}
-            onAddItem={handleAddItem}
-            onToggleSold={handleToggleSold}
-            onUpdateItemImages={handleUpdateItemImages}
-            onDeleteItem={handleDeleteItem}
             navigate={navigate}
             isDark={isDark}
             onToggleDark={handleToggleDark}
           />
         </div>
+        <DeleteProductModal
+          item={deleteModalItem}
+          allItems={items}
+          onCancel={closeDeleteModal}
+          onConfirm={confirmDeleteProduct}
+        />
+        <GlobalToast />
       </Suspense>
     );
   }
@@ -539,14 +475,19 @@ export default function App() {
           />
         )}
 
-        {route.page === 'item' && activeItem && (
-          <ItemDetailPage
-            item={activeItem}
-            isSaved={savedIds.includes(activeItem.id)}
-            onToggleSave={handleToggleSave}
-            lang={lang}
-          />
-        )}
+        {route.page === 'item' &&
+          (activeItem ? (
+            <ItemDetailPage
+              item={activeItem}
+              isSaved={savedIds.includes(activeItem.id)}
+              onToggleSave={handleToggleSave}
+              lang={lang}
+            />
+          ) : !productsReady ? (
+            <RouteFallback />
+          ) : (
+            <ProductUnavailablePage navigate={navigate} />
+          ))}
 
         {route.page === 'saved' && (
           <SavedItemsPage
@@ -563,7 +504,7 @@ export default function App() {
         navigate={navigate}
         lang={lang}
         taglineOverride={
-          route.page === 'item'
+          route.page === 'item' && activeItem
             ? 'Nagri Resale — Pay only when you meet and check the item.'
             : undefined
         }
@@ -582,6 +523,15 @@ export default function App() {
         lang={lang}
         onToggleLang={handleToggleLang}
       />
+
+      <DeleteProductModal
+        item={deleteModalItem}
+        allItems={items}
+        onCancel={closeDeleteModal}
+        onConfirm={confirmDeleteProduct}
+      />
+
+      <GlobalToast />
     </div>
   );
 }

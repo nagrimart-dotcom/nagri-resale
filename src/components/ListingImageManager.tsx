@@ -10,6 +10,7 @@ import {
   uploadImageToFirebase,
   validateImageFile,
 } from '../utils/storage';
+import { SafeImage } from './SafeImage';
 
 interface QueuedPreview {
   id: string;
@@ -301,9 +302,11 @@ export const ListingImageManager = memo(function ListingImageManager({
                 className="relative rounded-[10px] bg-pure-white border border-dashed border-brand-orange/70 p-1.5 flex flex-col gap-1 overflow-hidden"
               >
                 <div className="relative aspect-[4/3] w-full flex items-center justify-center overflow-hidden rounded-[6px] bg-light-surface-container-low">
-                  <img
+                  <SafeImage
                     src={item.previewUrl}
                     alt={item.file.name}
+                    priority={true}
+                    compact={true}
                     className="max-h-full max-w-full object-contain"
                   />
                   {item.status !== 'uploading' && (
@@ -360,10 +363,11 @@ export const ListingImageManager = memo(function ListingImageManager({
                 className="relative rounded-[10px] bg-pure-white border border-light-outline-variant p-1.5 flex flex-col gap-1 overflow-hidden"
               >
                 <div className="relative aspect-[4/3] w-full flex items-center justify-center overflow-hidden rounded-[6px] bg-light-surface-container-low">
-                  <img
+                  <SafeImage
                     src={url}
                     alt={`Uploaded ${idx + 1}`}
-                    referrerPolicy="no-referrer"
+                    priority={true}
+                    compact={true}
                     className="max-h-full max-w-full object-contain"
                   />
                   {idx === 0 && (
