@@ -116,7 +116,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'id', 'market', 'category', 'name', 'brand', 'year', 'price', 'condition',
-          'checked', 'checkedNote', 'photo', 'photos', 'sold', 'problems', 'reason',
+          'checked', 'checkedNote', 'photo', 'photos', 'sold', 'status', 'problems', 'reason',
           'specs', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
@@ -133,6 +133,10 @@ service cloud.firestore {
         data.photos is list && data.photos.size() <= 8 &&
         (data.photos.size() == 0 || isValidProductImageUrl(data.photos[0])) &&
         data.sold is bool &&
+        (!('status' in data) || (
+          data.status in ['available', 'sold'] &&
+          data.status == (data.sold ? 'sold' : 'available')
+        )) &&
         data.problems is string && data.problems.size() <= 300 &&
         data.reason is string && data.reason.size() <= 300 &&
         data.specs is map && data.specs.size() <= 9 &&
@@ -251,7 +255,7 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     match /categories/{categoryId} {
       allow get: if isValidId(categoryId);
-      allow list: if resource.data.image_url is string && resource.data.name is string;
+      allow list: if true;
 
       allow create: if isAdmin() &&
         isValidId(categoryId) &&
@@ -278,11 +282,12 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     match /products/{productId} {
       allow get: if isValidId(productId);
-      allow list: if resource.data.name is string && resource.data.market in ['electronics', 'vehicles'];
+      allow list: if true;
 
       allow create: if isAdmin() &&
         isValidId(productId) &&
         isValidProduct(incoming()) &&
+        'status' in incoming() &&
         incoming().id == productId &&
         incoming().createdBy == request.auth.uid &&
         incoming().updatedBy == request.auth.uid &&
@@ -297,14 +302,14 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedBy == request.auth.uid &&
         incoming().updatedAt == request.time && (
-          // Action 1: Toggle SOLD / AVAILABLE status
-          incoming().diff(existing()).affectedKeys().hasOnly(['sold', 'updatedBy', 'updatedAt']) ||
+          // Action 1: Toggle SOLD / AVAILABLE status (supports explicit status field + legacy sold boolean)
+          incoming().diff(existing()).affectedKeys().hasOnly(['sold', 'status', 'updatedBy', 'updatedAt']) ||
           // Action 2: Update product photos
           incoming().diff(existing()).affectedKeys().hasOnly(['photo', 'photos', 'updatedBy', 'updatedAt']) ||
           // Action 3: Full Super Admin listing edit
           incoming().diff(existing()).affectedKeys().hasOnly([
             'market', 'category', 'name', 'brand', 'year', 'price', 'condition',
-            'checked', 'checkedNote', 'photo', 'photos', 'sold', 'problems', 'reason',
+            'checked', 'checkedNote', 'photo', 'photos', 'sold', 'status', 'problems', 'reason',
             'specs', 'updatedBy', 'updatedAt'
           ])
         );
@@ -317,7 +322,7 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     match /deleted_products/{productId} {
       allow get: if isValidId(productId);
-      allow list: if resource.data.id is string;
+      allow list: if true;
 
       allow create: if isAdmin() &&
         isValidId(productId) &&

@@ -62,8 +62,14 @@ const AdminPage = memo(function AdminPage({
   const { categories: dynamicCategories, upsertCategoryLocal } = useCategories();
   const {
     items,
+    cloudItemCount,
     deletionJobs,
+    productsReady,
+    productsError,
+    deletedError,
     unsyncedSeedCount,
+    missingStatusCount,
+    lastSyncResult,
     pendingToggleIds,
     addProduct,
     toggleSold,
@@ -517,7 +523,7 @@ const AdminPage = memo(function AdminPage({
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {unsyncedSeedCount > 0 && (
+                {(unsyncedSeedCount > 0 || missingStatusCount > 0) && (
                   <button
                     type="button"
                     disabled={syncingCatalog}
@@ -532,7 +538,11 @@ const AdminPage = memo(function AdminPage({
                     ) : (
                       <CloudUpload className="w-[18px] h-[18px] shrink-0" />
                     )}
-                    <span>Sync {unsyncedSeedCount} to Live DB</span>
+                    <span>
+                      {unsyncedSeedCount > 0
+                        ? `Sync ${unsyncedSeedCount} to Live DB`
+                        : `Update ${missingStatusCount} Status Field(s)`}
+                    </span>
                   </button>
                 )}
                 <button
@@ -570,6 +580,94 @@ const AdminPage = memo(function AdminPage({
                 </button>
               </div>
             </div>
+
+            {(productsError || deletedError) ? (
+              <div
+                role="alert"
+                className="rounded-[12px] bg-light-error-container text-light-on-error-container border border-light-error/40 px-4 py-3 flex items-start gap-2.5 text-[13px]"
+              >
+                <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <strong className="font-semibold">Firestore Live Sync Error</strong>
+                  <span className="leading-[19px] break-words">
+                    {productsError || deletedError}
+                  </span>
+                </div>
+              </div>
+            ) : !productsReady ? (
+              <div
+                role="status"
+                className="rounded-[12px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-4 py-3 flex items-center gap-2.5 text-[13px] text-light-on-surface-variant dark:text-dark-on-surface-variant"
+              >
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                <span>Connecting to live Firestore database...</span>
+              </div>
+            ) : unsyncedSeedCount === 0 && missingStatusCount === 0 ? (
+              <div
+                role="status"
+                className="rounded-[12px] bg-success-container text-on-success-container px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-[13px] font-semibold"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <CheckCircle2 className="w-5 h-5 shrink-0" />
+                  <span>All products synchronized with Firestore.</span>
+                </span>
+                <span className="tabular-nums opacity-90">{cloudItemCount} live</span>
+              </div>
+            ) : (
+              <div
+                role="status"
+                className="rounded-[12px] bg-light-surface-container dark:bg-dark-surface-container border border-brand-orange/50 px-4 py-3 flex flex-col gap-2 text-[13px] text-light-on-surface dark:text-dark-on-surface"
+              >
+                <div className="flex items-start gap-2.5">
+                  <CloudUpload className="w-5 h-5 text-brand-orange shrink-0 mt-0.5" />
+                  <span className="leading-[19px]">
+                    <strong>Firestore Sync Pending:</strong> {cloudItemCount} product(s) live in
+                    Firestore
+                    {unsyncedSeedCount > 0 ? `, ${unsyncedSeedCount} not yet synced` : ''}
+                    {missingStatusCount > 0
+                      ? `, ${missingStatusCount} missing explicit status field`
+                      : ''}
+                    . Click the sync button above to complete migration safely without overwriting
+                    existing SOLD items.
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {lastSyncResult && (
+              <div
+                role="status"
+                className={`rounded-[12px] border px-4 py-3 flex flex-col gap-1.5 text-[13px] ${
+                  lastSyncResult.failed > 0
+                    ? 'bg-light-error-container/60 border-light-error/40 text-light-on-error-container'
+                    : 'bg-light-surface-container-low dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface'
+                }`}
+              >
+                <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums font-medium">
+                  <span>Total: {lastSyncResult.total}</span>
+                  <span>Synced: {lastSyncResult.synced}</span>
+                  {lastSyncResult.backfilledStatus > 0 && (
+                    <span>Status Updated: {lastSyncResult.backfilledStatus}</span>
+                  )}
+                  <span>Already Synced: {lastSyncResult.alreadySynced}</span>
+                  {lastSyncResult.skippedDeleted > 0 && (
+                    <span>Deleted Skipped: {lastSyncResult.skippedDeleted}</span>
+                  )}
+                  <span>Verified: {lastSyncResult.verifiedCount}</span>
+                  <span>Failed: {lastSyncResult.failed}</span>
+                  <span>Remaining: {lastSyncResult.remaining}</span>
+                </div>
+                {lastSyncResult.failedItems.length > 0 && (
+                  <div className="flex flex-col gap-0.5 text-[12px] pt-1">
+                    {lastSyncResult.failedItems.map((f) => (
+                      <p key={f.id} className="break-words">
+                        <strong>{f.name}:</strong> {f.error}
+                      </p>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {githubConfigured === false && (
               <div

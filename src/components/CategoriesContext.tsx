@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 import { CategoryRecord } from '../types';
-import { fetchCategories } from '../utils/categories';
+import { fetchCategories, subscribeCategories } from '../utils/categories';
 
 interface CategoriesContextValue {
   categories: CategoryRecord[];
@@ -38,8 +38,20 @@ export function CategoriesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void refreshCategories();
-  }, [refreshCategories]);
+    const unsub = subscribeCategories(
+      (next) => {
+        setCategories(next);
+        setError(null);
+        setTableMissing(false);
+        setLoading(false);
+      },
+      (errMsg) => {
+        setError(errMsg);
+        setLoading(false);
+      }
+    );
+    return unsub;
+  }, []);
 
   const upsertCategoryLocal = useCallback((category: CategoryRecord) => {
     setCategories((prev) => {

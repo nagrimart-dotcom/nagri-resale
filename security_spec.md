@@ -17,9 +17,10 @@
    - Every `image_url` must start with `https://` and stay within 1024 characters.
    - `id`, `created_by`, and `created_at` are immutable after creation; `updated_at` must equal `request.time`.
 5. **Product Listings (`/products/{productId}`)**:
-   - Publicly readable catalog items (zero PII).
+   - Publicly readable real-time catalog items (`allow get`, `allow list: if true;`, zero PII).
    - Only verified Super Admins may create, update (SOLD/AVAILABLE toggle, images, or full edit), or permanently delete products.
    - `photo` must be empty, `https://...`, or strictly inside `/assets/products/...`. `photos` array is bounded to max 8 entries.
+   - `status` (`"available" | "sold"`) is required on create and must always match `sold ? "sold" : "available"` when present.
    - `id`, `createdBy`, and `createdAt` are immutable after creation; `updatedBy` must equal `request.auth.uid` and `updatedAt` must equal `request.time`.
 6. **Deleted Product Tombstones (`/deleted_products/{productId}`)**:
    - Publicly readable minimal tombstones (`id`, `deletedBy`, `deletedAt`) preventing deleted seed listings from reappearing from local cache or static bundle.

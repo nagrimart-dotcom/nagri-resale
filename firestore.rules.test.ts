@@ -21,4 +21,5 @@ export const DIRTY_DOZEN_CASES = [
   { id: 16, name: 'Non-admin reading or listing /deletion_jobs', expected: 'PERMISSION_DENIED' },
   { id: 17, name: 'Shadow field or >8 photos on /products create', expected: 'PERMISSION_DENIED' },
   { id: 18, name: 'Path traversal or javascript: URL in product photo', expected: 'PERMISSION_DENIED' },
+  { id: 19, name: 'Mismatched status vs sold flag on /products write', expected: 'PERMISSION_DENIED' },
 ] as const;

@@ -33,6 +33,8 @@ export interface VehicleSpecs {
   rcInsurance?: string;
 }
 
+export type ProductStatus = 'available' | 'sold';
+
 export interface ListingItem {
   id: string;
   market: MarketType;
@@ -49,6 +51,7 @@ export interface ListingItem {
   photo: string;
   photos?: string[];
   sold: boolean;
+  status?: ProductStatus;
   problems?: string;
   reason?: string;
   specs?: ElectronicsSpecs & VehicleSpecs;

@@ -18,6 +18,7 @@ import {
   subscribeDeletedProductIds,
   subscribeDeletionJobs,
   subscribeProducts,
+  SyncCatalogResult,
   syncSeedProductsToFirestore,
   updateProductImagesInFirestore,
 } from '../utils/products';
@@ -31,11 +32,16 @@ interface ToastState {
 interface ProductsContextValue {
   items: ListingItem[];
   cloudIds: Set<string>;
+  cloudItemCount: number;
   deletedIds: Set<string>;
   deletionJobs: DeletionJobRecord[];
   productsReady: boolean;
   productsError: string | null;
+  deletedError: string | null;
   unsyncedSeedCount: number;
+  missingStatusCount: number;
+  lastSyncedAt: string | null;
+  lastSyncResult: SyncCatalogResult | null;
   pendingToggleIds: Set<string>;
   toast: ToastState | null;
   dismissToast: () => void;
@@ -47,7 +53,9 @@ interface ProductsContextValue {
   deleteModalItem: ListingItem | null;
   closeDeleteModal: () => void;
   confirmDeleteProduct: (item: ListingItem) => Promise<ProductDeleteResult>;
-  syncDefaultCatalog: () => Promise<{ ok: true; count: number } | { ok: false; error: string }>;
+  syncDefaultCatalog: () => Promise<
+    { ok: true; result: SyncCatalogResult } | { ok: false; error: string; result?: SyncCatalogResult }
+  >;
   retryJob: (job: DeletionJobRecord) => Promise<{ ok: boolean; error?: string }>;
   dismissJob: (jobId: string) => Promise<void>;
 }
@@ -58,11 +66,15 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
   const { user, isAdmin, authReady, adminChecking } = useAuth();
   const [cloudItems, setCloudItems] = useState<ListingItem[]>([]);
   const [cloudIds, setCloudIds] = useState<Set<string>>(() => new Set());
+  const [missingStatusIds, setMissingStatusIds] = useState<Set<string>>(() => new Set());
   const [deletedIds, setDeletedIds] = useState<Set<string>>(() => new Set());
   const [deletionJobs, setDeletionJobs] = useState<DeletionJobRecord[]>([]);
   const [productsLoaded, setProductsLoaded] = useState(false);
   const [deletedLoaded, setDeletedLoaded] = useState(false);
   const [productsError, setProductsError] = useState<string | null>(null);
+  const [deletedError, setDeletedError] = useState<string | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [lastSyncResult, setLastSyncResult] = useState<SyncCatalogResult | null>(null);
   const [pendingToggleIds, setPendingToggleIds] = useState<Set<string>>(() => new Set());
   const [deleteModalItem, setDeleteModalItem] = useState<ListingItem | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -86,10 +98,12 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
   // Real-time Firestore listener for live product updates (SOLD/AVAILABLE, new items, edits)
   useEffect(() => {
     const unsubProducts = subscribeProducts(
-      (nextItems, nextIds) => {
+      (nextItems, nextIds, nextMissingStatusIds) => {
         setCloudItems(nextItems);
         setCloudIds(nextIds);
+        setMissingStatusIds(nextMissingStatusIds);
         setProductsError(null);
+        setLastSyncedAt(new Date().toISOString());
         setProductsLoaded(true);
       },
       (err) => {
@@ -101,9 +115,11 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
     const unsubDeleted = subscribeDeletedProductIds(
       (nextDeleted) => {
         setDeletedIds(nextDeleted);
+        setDeletedError(null);
         setDeletedLoaded(true);
       },
-      () => {
+      (err) => {
+        setDeletedError(err.message);
         setDeletedLoaded(true);
       }
     );
@@ -155,6 +171,22 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
     let count = 0;
     for (const seed of DEFAULT_ITEMS) {
       if (!cloudIds.has(seed.id) && !deletedIds.has(seed.id)) count++;
+    }
+    return count;
+  }, [cloudIds, deletedIds]);
+
+  const missingStatusCount = useMemo(() => {
+    let count = 0;
+    for (const id of missingStatusIds) {
+      if (!deletedIds.has(id)) count++;
+    }
+    return count;
+  }, [missingStatusIds, deletedIds]);
+
+  const cloudItemCount = useMemo(() => {
+    let count = 0;
+    for (const id of cloudIds) {
+      if (!deletedIds.has(id)) count++;
     }
     return count;
   }, [cloudIds, deletedIds]);
@@ -274,26 +306,43 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
   );
 
   const syncDefaultCatalog = useCallback(async (): Promise<
-    { ok: true; count: number } | { ok: false; error: string }
+    { ok: true; result: SyncCatalogResult } | { ok: false; error: string; result?: SyncCatalogResult }
   > => {
     if (!user || !isAdmin) {
       return { ok: false, error: 'Super Admin permission required.' };
     }
     try {
-      const count = await syncSeedProductsToFirestore(DEFAULT_ITEMS, cloudIds, deletedIds);
+      const result = await syncSeedProductsToFirestore(DEFAULT_ITEMS, deletedIds);
+      setLastSyncResult(result);
+      setLastSyncedAt(result.completedAt);
+
+      if (result.failed > 0) {
+        const msg = `Synced ${result.synced} new, ${result.alreadySynced} already synced, ${result.failed} failed (${result.remaining} remaining).`;
+        notify(msg, 'warning');
+        return { ok: false, error: msg, result };
+      }
+
+      const parts: string[] = [];
+      if (result.synced > 0) parts.push(`${result.synced} added`);
+      if (result.backfilledStatus > 0) parts.push(`${result.backfilledStatus} status updated`);
+      if (result.alreadySynced > 0) parts.push(`${result.alreadySynced} already synced`);
+      if (result.skippedDeleted > 0) parts.push(`${result.skippedDeleted} deleted skipped`);
       notify(
-        count > 0
-          ? `Synced ${count} catalog product(s) to the live database.`
-          : 'All catalog products are already synced live.',
+        parts.length > 0
+          ? `Firestore sync verified: ${parts.join(', ')}.`
+          : 'All products synchronized with Firestore.',
         'success'
       );
-      return { ok: true, count };
-    } catch {
-      const msg = 'Could not sync catalog products to Firestore.';
+      return { ok: true, result };
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message.trim()
+          ? err.message.trim()
+          : 'Could not sync catalog products to Firestore.';
       notify(msg, 'error');
       return { ok: false, error: msg };
     }
-  }, [user, isAdmin, cloudIds, deletedIds, notify]);
+  }, [user, isAdmin, deletedIds, notify]);
 
   const retryJob = useCallback(
     async (job: DeletionJobRecord) => {
@@ -320,11 +369,16 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
     () => ({
       items,
       cloudIds,
+      cloudItemCount,
       deletedIds,
       deletionJobs,
       productsReady: productsLoaded && deletedLoaded,
       productsError,
+      deletedError,
       unsyncedSeedCount,
+      missingStatusCount,
+      lastSyncedAt,
+      lastSyncResult,
       pendingToggleIds,
       toast,
       dismissToast,
@@ -343,12 +397,17 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
     [
       items,
       cloudIds,
+      cloudItemCount,
       deletedIds,
       deletionJobs,
       productsLoaded,
       deletedLoaded,
       productsError,
+      deletedError,
       unsyncedSeedCount,
+      missingStatusCount,
+      lastSyncedAt,
+      lastSyncResult,
       pendingToggleIds,
       toast,
       dismissToast,

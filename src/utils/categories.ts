@@ -4,6 +4,7 @@ import {
   doc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
@@ -79,6 +80,53 @@ function timestampToIso(value: unknown): string {
   return new Date().toISOString();
 }
 
+function parseCategoryDocs(docs: Array<{ id: string; data: () => Record<string, unknown> }>): CategoryRecord[] {
+  const safeRows: CategoryRecord[] = [];
+  for (const d of docs) {
+    const data = d.data();
+    const imageUrl = typeof data.image_url === 'string' ? data.image_url : '';
+    const name = typeof data.name === 'string' ? data.name : '';
+    if (!name || !isValidHttpsImageUrl(imageUrl)) continue;
+    safeRows.push({
+      id: d.id,
+      name,
+      description:
+        typeof data.description === 'string' && data.description.trim()
+          ? data.description.trim()
+          : null,
+      image_url: imageUrl,
+      created_at: timestampToIso(data.created_at),
+      updated_at: timestampToIso(data.updated_at),
+      created_by: typeof data.created_by === 'string' ? data.created_by : '',
+    });
+  }
+  return safeRows;
+}
+
+export function subscribeCategories(
+  onData: (categories: CategoryRecord[]) => void,
+  onError: (err: string) => void
+): () => void {
+  const q = query(
+    collection(db, CATEGORIES_COLLECTION),
+    orderBy('created_at', 'asc'),
+    limit(100)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(parseCategoryDocs(snap.docs));
+    },
+    (err) => {
+      try {
+        handleFirestoreError(err, OperationType.LIST, CATEGORIES_COLLECTION);
+      } catch {
+        onError('Could not subscribe to categories from Firebase Firestore.');
+      }
+    }
+  );
+}
+
 export async function fetchCategories(): Promise<{
   categories: CategoryRecord[];
   error: string | null;
@@ -91,26 +139,7 @@ export async function fetchCategories(): Promise<{
       limit(100)
     );
     const snap = await getDocs(q);
-    const safeRows: CategoryRecord[] = [];
-    for (const d of snap.docs) {
-      const data = d.data();
-      const imageUrl = typeof data.image_url === 'string' ? data.image_url : '';
-      const name = typeof data.name === 'string' ? data.name : '';
-      if (!name || !isValidHttpsImageUrl(imageUrl)) continue;
-      safeRows.push({
-        id: d.id,
-        name,
-        description:
-          typeof data.description === 'string' && data.description.trim()
-            ? data.description.trim()
-            : null,
-        image_url: imageUrl,
-        created_at: timestampToIso(data.created_at),
-        updated_at: timestampToIso(data.updated_at),
-        created_by: typeof data.created_by === 'string' ? data.created_by : '',
-      });
-    }
-    return { categories: safeRows, error: null };
+    return { categories: parseCategoryDocs(snap.docs), error: null };
   } catch (err) {
     try {
       handleFirestoreError(err, OperationType.LIST, CATEGORIES_COLLECTION);

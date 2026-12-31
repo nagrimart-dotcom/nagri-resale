@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
   limit,
   onSnapshot,
   query,
@@ -19,9 +20,29 @@ import {
   ListingItem,
   MarketType,
   ProductDeleteResult,
+  ProductStatus,
 } from '../types';
 import { partitionProductImages } from './githubPath';
 import { deleteImageByUrl, isFirebaseStorageUrl } from './storage';
+
+export interface SyncCatalogFailure {
+  id: string;
+  name: string;
+  error: string;
+}
+
+export interface SyncCatalogResult {
+  total: number;
+  synced: number;
+  backfilledStatus: number;
+  alreadySynced: number;
+  skippedDeleted: number;
+  failed: number;
+  remaining: number;
+  verifiedCount: number;
+  failedItems: SyncCatalogFailure[];
+  completedAt: string;
+}
 
 export const PRODUCTS_COLLECTION = 'products';
 export const DELETED_PRODUCTS_COLLECTION = 'deleted_products';
@@ -104,6 +125,11 @@ export function normalizeListingItemFromDoc(id: string, data: Record<string, unk
   const photos =
     rawPhotos.length > 0 ? rawPhotos : primaryPhoto ? [primaryPhoto] : undefined;
 
+  const rawStatus = data.status;
+  const sold =
+    rawStatus === 'sold' ? true : rawStatus === 'available' ? false : Boolean(data.sold);
+  const status: ProductStatus = sold ? 'sold' : 'available';
+
   return {
     id,
     market,
@@ -117,7 +143,8 @@ export function normalizeListingItemFromDoc(id: string, data: Record<string, unk
     checkedNote: clampString(data.checkedNote, 300) || undefined,
     photo: primaryPhoto,
     photos,
-    sold: Boolean(data.sold),
+    sold,
+    status,
     problems: clampString(data.problems, 300) || undefined,
     reason: clampString(data.reason, 300) || undefined,
     specs: sanitizeSpecs(data.specs),
@@ -133,6 +160,8 @@ export function buildFirestoreProductCreatePayload(
     : [];
   const primaryPhoto = sanitizeImageUrl(item.photo) || cleanPhotos[0] || '';
   const photosList = cleanPhotos.length > 0 ? cleanPhotos : primaryPhoto ? [primaryPhoto] : [];
+  const sold = item.status === 'sold' ? true : item.status === 'available' ? false : Boolean(item.sold);
+  const status: ProductStatus = sold ? 'sold' : 'available';
 
   return {
     id: item.id,
@@ -147,7 +176,8 @@ export function buildFirestoreProductCreatePayload(
     checkedNote: clampString(item.checkedNote, 300),
     photo: primaryPhoto,
     photos: photosList,
-    sold: Boolean(item.sold),
+    sold,
+    status,
     problems: clampString(item.problems, 300),
     reason: clampString(item.reason, 300),
     specs: sanitizeSpecs(item.specs),
@@ -158,8 +188,21 @@ export function buildFirestoreProductCreatePayload(
   };
 }
 
+function extractFriendlyErrorMessage(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : String(err || '');
+  try {
+    const parsed = JSON.parse(raw) as { error?: string };
+    if (parsed && typeof parsed.error === 'string' && parsed.error.trim()) {
+      return parsed.error.trim();
+    }
+  } catch {
+    // not JSON-wrapped
+  }
+  return raw.trim() || fallback;
+}
+
 export function subscribeProducts(
-  onData: (items: ListingItem[], existingIds: Set<string>) => void,
+  onData: (items: ListingItem[], existingIds: Set<string>, missingStatusIds: Set<string>) => void,
   onError: (err: Error) => void
 ): () => void {
   const q = query(collection(db, PRODUCTS_COLLECTION), limit(200));
@@ -168,20 +211,27 @@ export function subscribeProducts(
     (snap) => {
       const items: ListingItem[] = [];
       const ids = new Set<string>();
+      const missingStatusIds = new Set<string>();
       for (const d of snap.docs) {
-        const parsed = normalizeListingItemFromDoc(d.id, d.data());
+        const raw = d.data();
+        const parsed = normalizeListingItemFromDoc(d.id, raw);
         if (parsed) {
           items.push(parsed);
           ids.add(parsed.id);
+          if (raw.status !== 'available' && raw.status !== 'sold') {
+            missingStatusIds.add(parsed.id);
+          }
         }
       }
-      onData(items, ids);
+      onData(items, ids, missingStatusIds);
     },
     (err) => {
       try {
         handleFirestoreError(err, OperationType.LIST, PRODUCTS_COLLECTION);
       } catch (wrapped) {
-        onError(wrapped instanceof Error ? wrapped : new Error('Could not subscribe to products.'));
+        onError(
+          new Error(extractFriendlyErrorMessage(wrapped, 'Could not connect to live products database.'))
+        );
       }
     }
   );
@@ -284,17 +334,32 @@ export async function setProductSoldInFirestore(item: ListingItem, nextSold: boo
   }
   const ref = doc(db, PRODUCTS_COLLECTION, item.id);
   const docPath = `${PRODUCTS_COLLECTION}/${item.id}`;
+  const nextStatus: ProductStatus = nextSold ? 'sold' : 'available';
 
   try {
     const snap = await getDoc(ref);
     if (snap.exists()) {
       await updateDoc(ref, {
         sold: nextSold,
+        status: nextStatus,
         updatedBy: user.uid,
         updatedAt: serverTimestamp(),
       });
     } else {
-      await setDoc(ref, buildFirestoreProductCreatePayload({ ...item, sold: nextSold }, user.uid));
+      await setDoc(
+        ref,
+        buildFirestoreProductCreatePayload({ ...item, sold: nextSold, status: nextStatus }, user.uid)
+      );
+    }
+
+    // Read-back verification from server to confirm status persisted in Firestore
+    const verifySnap = await getDocFromServer(ref);
+    if (!verifySnap.exists()) {
+      throw new Error('Document could not be verified on Firestore after status update.');
+    }
+    const verifyData = verifySnap.data();
+    if (verifyData.sold !== nextSold || verifyData.status !== nextStatus) {
+      throw new Error('Firestore status did not match the requested state after update.');
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, docPath);
@@ -343,27 +408,104 @@ export async function updateProductImagesInFirestore(
 
 export async function syncSeedProductsToFirestore(
   seedItems: ListingItem[],
-  existingCloudIds: Set<string>,
   deletedIds: Set<string>
-): Promise<number> {
+): Promise<SyncCatalogResult> {
   const user = auth.currentUser;
   if (!user) {
     throw new Error('Please sign in as Super Admin first.');
   }
-  const missing = seedItems.filter(
-    (item) => !existingCloudIds.has(item.id) && !deletedIds.has(item.id)
-  );
-  if (missing.length === 0) return 0;
 
-  const batch = writeBatch(db);
-  for (const item of missing) {
-    batch.set(
-      doc(db, PRODUCTS_COLLECTION, item.id),
-      buildFirestoreProductCreatePayload(item, user.uid)
-    );
+  let synced = 0;
+  let backfilledStatus = 0;
+  let alreadySynced = 0;
+  let skippedDeleted = 0;
+  let verifiedCount = 0;
+  const failedItems: SyncCatalogFailure[] = [];
+
+  for (const item of seedItems) {
+    if (deletedIds.has(item.id)) {
+      skippedDeleted++;
+      continue;
+    }
+
+    const ref = doc(db, PRODUCTS_COLLECTION, item.id);
+    try {
+      // Always check the authoritative server document (never rely on stale client cache)
+      const existingSnap = await getDocFromServer(ref);
+      if (existingSnap.exists()) {
+        const data = existingSnap.data();
+        const existingSold =
+          data.status === 'sold' ? true : data.status === 'available' ? false : Boolean(data.sold);
+        const expectedStatus: ProductStatus = existingSold ? 'sold' : 'available';
+        if (data.status !== expectedStatus || data.sold !== existingSold) {
+          // Backfill explicit status without overwriting an existing SOLD/AVAILABLE state
+          await updateDoc(ref, {
+            sold: existingSold,
+            status: expectedStatus,
+            updatedBy: user.uid,
+            updatedAt: serverTimestamp(),
+          });
+          const verifiedSnap = await getDocFromServer(ref);
+          const vData = verifiedSnap.data();
+          if (verifiedSnap.exists() && vData?.status === expectedStatus && vData?.sold === existingSold) {
+            backfilledStatus++;
+            verifiedCount++;
+          } else {
+            failedItems.push({
+              id: item.id,
+              name: item.name,
+              error: 'Backfilled status could not be verified on Firestore server.',
+            });
+          }
+        } else {
+          alreadySynced++;
+          verifiedCount++;
+        }
+        continue;
+      }
+
+      // Check tombstone directly on server before creating so deleted items never resurrect
+      const tombSnap = await getDocFromServer(doc(db, DELETED_PRODUCTS_COLLECTION, item.id));
+      if (tombSnap.exists()) {
+        skippedDeleted++;
+        continue;
+      }
+
+      await setDoc(ref, buildFirestoreProductCreatePayload(item, user.uid));
+
+      // Verify the newly created document exists on the live Firestore server
+      const verifySnap = await getDocFromServer(ref);
+      if (verifySnap.exists()) {
+        synced++;
+        verifiedCount++;
+      } else {
+        failedItems.push({
+          id: item.id,
+          name: item.name,
+          error: 'Write returned success but document was not readable from server.',
+        });
+      }
+    } catch (err) {
+      failedItems.push({
+        id: item.id,
+        name: item.name,
+        error: extractFriendlyErrorMessage(err, 'Firestore write failed.'),
+      });
+    }
   }
-  await batch.commit();
-  return missing.length;
+
+  return {
+    total: seedItems.length,
+    synced,
+    backfilledStatus,
+    alreadySynced,
+    skippedDeleted,
+    failed: failedItems.length,
+    remaining: failedItems.length,
+    verifiedCount,
+    failedItems,
+    completedAt: new Date().toISOString(),
+  };
 }
 
 export async function checkGitHubBackendStatus(): Promise<{

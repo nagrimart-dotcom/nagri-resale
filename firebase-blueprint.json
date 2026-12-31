@@ -177,6 +177,10 @@
         "sold": {
           "type": "boolean"
         },
+        "status": {
+          "type": "string",
+          "enum": ["available", "sold"]
+        },
         "problems": {
           "type": "string",
           "maxLength": 300
@@ -221,6 +225,7 @@
         "photo",
         "photos",
         "sold",
+        "status",
         "problems",
         "reason",
         "specs",

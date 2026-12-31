@@ -252,8 +252,54 @@ export interface CatalogImageEntry {
   photos?: string[];
 }
 
+async function runPublicCollectionQuery(
+  base: string,
+  collectionId: string,
+  limitCount = 200
+): Promise<{
+  ok: boolean;
+  status: number;
+  documents: Array<{
+    name?: string;
+    fields?: {
+      id?: { stringValue?: string };
+      photo?: { stringValue?: string };
+      photos?: { arrayValue?: { values?: Array<{ stringValue?: string }> } };
+    };
+  }>;
+}> {
+  const res = await fetch(`${base}:runQuery`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId }],
+        limit: limitCount,
+      },
+    }),
+  });
+  if (!res.ok) {
+    return { ok: false, status: res.status, documents: [] };
+  }
+  const rows = (await res.json()) as Array<{
+    document?: {
+      name?: string;
+      fields?: {
+        id?: { stringValue?: string };
+        photo?: { stringValue?: string };
+        photos?: { arrayValue?: { values?: Array<{ stringValue?: string }> } };
+      };
+    };
+  }>;
+  return {
+    ok: true,
+    status: res.status,
+    documents: rows.filter((r) => Boolean(r.document)).map((r) => r.document!),
+  };
+}
+
 /**
- * Fetches active products from Firestore REST API (public read) to verify on the server
+ * Fetches active products from Firestore REST API (public :runQuery) to verify on the server
  * that no other active product references the image paths requested for deletion.
  * Also merges any bundled fallback catalog items that have no tombstone in /deleted_products.
  */
@@ -268,8 +314,8 @@ async function collectOtherActiveProductRepoPaths(
   )}/databases/${encodeURIComponent(env.FIREBASE_DATABASE_ID)}/documents`;
 
   const [productsRes, deletedRes] = await Promise.all([
-    fetch(`${base}/products?pageSize=200`, { headers: { Accept: 'application/json' } }),
-    fetch(`${base}/deleted_products?pageSize=200`, { headers: { Accept: 'application/json' } }),
+    runPublicCollectionQuery(base, 'products', 200),
+    runPublicCollectionQuery(base, 'deleted_products', 200),
   ]);
 
   if (!productsRes.ok) {
@@ -279,25 +325,13 @@ async function collectOtherActiveProductRepoPaths(
 
   const deletedIds = new Set<string>();
   if (deletedRes.ok) {
-    const delData = (await deletedRes.json()) as {
-      documents?: Array<{ name?: string; fields?: { id?: { stringValue?: string } } }>;
-    };
-    for (const doc of delData.documents || []) {
+    for (const doc of deletedRes.documents) {
       const id = doc.fields?.id?.stringValue || doc.name?.split('/').pop() || '';
       if (id) deletedIds.add(id);
     }
   }
 
-  const data = (await productsRes.json()) as {
-    documents?: Array<{
-      name?: string;
-      fields?: {
-        id?: { stringValue?: string };
-        photo?: { stringValue?: string };
-        photos?: { arrayValue?: { values?: Array<{ stringValue?: string }> } };
-      };
-    }>;
-  };
+  const data = { documents: productsRes.documents };
 
   for (const doc of data.documents || []) {
     const docId = doc.fields?.id?.stringValue || doc.name?.split('/').pop() || '';
