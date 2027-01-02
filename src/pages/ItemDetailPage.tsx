@@ -3,6 +3,7 @@ import { BadgeCheck, Heart, Loader2, MessageCircle, ShieldCheck, Trash2 } from '
 import { useAuth } from '../components/AuthContext';
 import { PhotoCarousel } from '../components/PhotoCarousel';
 import { useProducts } from '../components/ProductsContext';
+import { QuickChat } from '../components/QuickChat';
 import { SafeImage } from '../components/SafeImage';
 import { buildWhatsAppUrl, formatINR } from '../data/seed';
 import { t } from '../i18n';
@@ -308,6 +309,9 @@ export const ItemDetailPage = memo(function ItemDetailPage({
               </a>
             )}
           </div>
+
+          {/* Reusable Bilingual Quick Chat Section */}
+          <QuickChat item={item} lang={lang} />
 
           {/* Make an Offer (disabled when SOLD) */}
           <form

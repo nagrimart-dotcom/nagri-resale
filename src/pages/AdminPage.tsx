@@ -13,6 +13,7 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Star,
   Sun,
   Trash2,
 } from 'lucide-react';
@@ -21,6 +22,8 @@ import { useAuth } from '../components/AuthContext';
 import { BrandLogo } from '../components/BrandLogo';
 import { useCategories } from '../components/CategoriesContext';
 import { CategoryFormModal } from '../components/CategoryFormModal';
+import { useHomepage } from '../components/HomepageContext';
+import { HomepageManagementSection } from '../components/HomepageManagementSection';
 import { ListingImageManager } from '../components/ListingImageManager';
 import { ManageCategoriesSection } from '../components/ManageCategoriesSection';
 import { ManageSuperAdminsSection } from '../components/ManageSuperAdminsSection';
@@ -60,6 +63,7 @@ const AdminPage = memo(function AdminPage({
     logout,
   } = useAuth();
   const { categories: dynamicCategories, upsertCategoryLocal } = useCategories();
+  const { featuredProductIds, toggleFeaturedProduct, savingSectionId } = useHomepage();
   const {
     items,
     cloudItemCount,
@@ -993,6 +997,46 @@ const AdminPage = memo(function AdminPage({
                             <div className="flex items-center gap-1.5 shrink-0 self-end min-[420px]:self-auto">
                               <button
                                 type="button"
+                                disabled={item.sold || savingSectionId === 'featured'}
+                                onClick={() => {
+                                  void toggleFeaturedProduct(item.id).then((res) => {
+                                    if (!res.ok) showToast(res.error);
+                                    else {
+                                      showToast(
+                                        res.featured
+                                          ? `Starred "${item.name}" as Featured.`
+                                          : `Removed "${item.name}" from Featured.`
+                                      );
+                                    }
+                                  });
+                                }}
+                                aria-label={
+                                  featuredProductIds.has(item.id)
+                                    ? `Remove ${item.name} from Featured`
+                                    : `Mark ${item.name} as Featured`
+                                }
+                                aria-pressed={featuredProductIds.has(item.id)}
+                                title={
+                                  item.sold
+                                    ? 'SOLD items cannot be featured'
+                                    : featuredProductIds.has(item.id)
+                                    ? 'Featured (click to remove)'
+                                    : 'Star as Featured'
+                                }
+                                className={`w-[38px] h-[38px] rounded-[6px] border inline-flex items-center justify-center cursor-pointer nr-btn-press disabled:opacity-40 disabled:cursor-not-allowed ${
+                                  featuredProductIds.has(item.id)
+                                    ? 'bg-brand-orange/20 border-brand-orange text-brand-orange'
+                                    : 'bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant hover:border-brand-orange'
+                                }`}
+                              >
+                                <Star
+                                  className={`w-[18px] h-[18px] ${
+                                    featuredProductIds.has(item.id) ? 'fill-brand-orange' : ''
+                                  }`}
+                                />
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() =>
                                   setEditingImagesItemId((prev) =>
                                     prev === item.id ? null : item.id
@@ -1064,6 +1108,8 @@ const AdminPage = memo(function AdminPage({
                 </div>
               </div>
             </div>
+
+            <HomepageManagementSection items={items} onNotify={showToast} />
 
             <ManageCategoriesSection
               items={items}

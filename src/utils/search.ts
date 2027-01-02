@@ -42,7 +42,7 @@ export function smartSearchItems(
   }
 
   if (filter === 'under20000') {
-    list = list.filter((i) => i.price <= 20000);
+    list = list.filter((i) => i.price > 0 && i.price <= 20000);
   } else if (filter && filter !== 'all') {
     list = list.filter((i) => i.category.toLowerCase() === filter.toLowerCase());
   }
@@ -65,7 +65,7 @@ export function smartSearchItems(
     .map((t) => SYNONYMS[t] || t);
 
   const exact = list.filter((item) => {
-    if (maxPrice !== null && item.price > maxPrice) return false;
+    if (maxPrice !== null && (item.price <= 0 || item.price > maxPrice)) return false;
     if (tokens.length === 0) return true;
     const hay = `${item.name} ${item.brand} ${item.category} ${item.market}`.toLowerCase();
     return tokens.every((tok) => tok.split(' ').some((sub) => hay.includes(sub)));
@@ -76,7 +76,7 @@ export function smartSearchItems(
   }
 
   const closeList = allItems.filter((item) => {
-    if (maxPrice !== null && item.price <= maxPrice + 5000) return true;
+    if (maxPrice !== null && item.price > 0 && item.price <= maxPrice + 5000) return true;
     const hay = `${item.name} ${item.brand} ${item.category}`.toLowerCase();
     return tokens.some((tok) =>
       tok.split(' ').some((sub) => sub.length >= 3 && hay.includes(sub.slice(0, 3)))

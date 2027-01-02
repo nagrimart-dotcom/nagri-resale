@@ -186,6 +186,30 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidHomepageSection(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'sectionType', 'displayOrder', 'isActive', 'displayMode',
+          'productIds', 'imageUrl', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'sectionType', 'displayOrder', 'isActive', 'displayMode',
+          'productIds', 'imageUrl', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.sectionType in ['featured', 'fresh_arrivals', 'top_picks', 'custom'] &&
+        data.displayOrder is int && data.displayOrder >= 0 && data.displayOrder <= 1000 &&
+        data.isActive is bool &&
+        data.displayMode in ['auto', 'manual'] &&
+        data.productIds is list && data.productIds.size() <= 50 &&
+        (data.productIds.size() == 0 || isValidId(data.productIds[0])) &&
+        isValidProductImageUrl(data.imageUrl) &&
+        isValidId(data.createdBy) &&
+        isValidId(data.updatedBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // -------------------------------------------------------------------------
     // Collection: /users/{userId} (PII Isolated to Owner or Verified Admin)
     // -------------------------------------------------------------------------
@@ -364,6 +388,40 @@ service cloud.firestore {
         ]);
 
       allow delete: if isAdmin() && isValidId(jobId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /homepage_sections/{sectionId} (Public Read, Admin Writes)
+    // -------------------------------------------------------------------------
+    match /homepage_sections/{sectionId} {
+      allow get: if isValidId(sectionId);
+      allow list: if true;
+
+      allow create: if isAdmin() &&
+        isValidId(sectionId) &&
+        isValidHomepageSection(incoming()) &&
+        incoming().id == sectionId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(sectionId) &&
+        isValidHomepageSection(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().sectionType == existing().sectionType &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'displayOrder', 'isActive', 'displayMode', 'productIds', 'imageUrl', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() &&
+        isValidId(sectionId) &&
+        existing().sectionType == 'custom';
     }
   }
 }

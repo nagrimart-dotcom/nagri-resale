@@ -28,6 +28,11 @@
 7. **Deletion Jobs (`/deletion_jobs/{jobId}`)**:
    - Admin-only workflow log tracking pending, completed, partial_failed, failed, and not_needed GitHub image deletions.
    - Ordinary visitors and non-admin signed-in users cannot read, list, create, update, or delete deletion jobs.
+8. **Homepage Sections (`/homepage_sections/{sectionId}`)**:
+   - Publicly readable dynamic marketplace sections (`allow get`, `allow list: if true;`, zero PII).
+   - Stores only section configuration and bounded `productIds` array (max 50), never duplicated product data.
+   - Only verified Super Admins may create, edit, reorder, enable/disable, or delete custom sections; built-in sections (`featured`, `fresh_arrivals`, `top_picks`) cannot be deleted.
+   - `id`, `sectionType`, `createdBy`, and `createdAt` are immutable after creation; `imageUrl` must be empty, `https://...`, or strictly inside `/assets/products/...`.
 
 ## 2. The "Dirty Dozen" + Product Management Attack Payloads
 1. Unauthenticated read of `/users/uid123` → `PERMISSION_DENIED`.
@@ -48,3 +53,6 @@
 16. Non-admin reading/listing `/deletion_jobs` → `PERMISSION_DENIED`.
 17. Admin injecting shadow field `secret: "x"` or > 8 photos on `/products/p1` → `PERMISSION_DENIED`.
 18. Admin storing `photo: "javascript:alert(1)"` or path traversal `/assets/products/../../etc/passwd` → `PERMISSION_DENIED`.
+19. Non-admin creating/updating/deleting `/homepage_sections/featured` or custom section → `PERMISSION_DENIED`.
+20. Deleting built-in homepage section `/homepage_sections/featured` even as admin → `PERMISSION_DENIED`.
+21. Admin creating `/homepage_sections/s1` with >50 `productIds` or invalid `imageUrl: "javascript:alert(1)"` → `PERMISSION_DENIED`.

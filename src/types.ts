@@ -55,6 +55,25 @@ export interface ListingItem {
   problems?: string;
   reason?: string;
   specs?: ElectronicsSpecs & VehicleSpecs;
+  createdAtMs?: number;
+}
+
+export type HomepageSectionType = 'featured' | 'fresh_arrivals' | 'top_picks' | 'custom';
+export type HomepageDisplayMode = 'auto' | 'manual';
+
+export interface HomepageSectionRecord {
+  id: string;
+  name: string;
+  sectionType: HomepageSectionType;
+  displayOrder: number;
+  isActive: boolean;
+  displayMode: HomepageDisplayMode;
+  productIds: string[];
+  imageUrl: string;
+  createdBy: string;
+  updatedBy: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface CategoryRecord {

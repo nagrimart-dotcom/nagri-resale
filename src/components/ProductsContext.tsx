@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { DEFAULT_ITEMS } from '../data/seed';
 import { DeletionJobRecord, ListingItem, ProductDeleteResult } from '../types';
+import { removeProductFromAllHomepageSections } from '../utils/homepageSections';
 import {
   createProductInFirestore,
   permanentlyDeleteProductWorkflow,
@@ -227,9 +228,12 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
       setPendingToggleIds((prev) => new Set(prev).add(item.id));
       try {
         await setProductSoldInFirestore(item, nextSold);
+        if (nextSold) {
+          void removeProductFromAllHomepageSections(item.id);
+        }
         notify(
           nextSold
-            ? `"${item.name}" marked as SOLD (live for all visitors).`
+            ? `"${item.name}" marked as SOLD and removed from homepage highlights (live).`
             : `"${item.name}" marked as AVAILABLE (live for all visitors).`,
           'success'
         );
@@ -285,6 +289,9 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
   const confirmDeleteProduct = useCallback(
     async (item: ListingItem): Promise<ProductDeleteResult> => {
       const result = await permanentlyDeleteProductWorkflow(item, items);
+      if (result.dbDeleted) {
+        void removeProductFromAllHomepageSections(item.id);
+      }
       if (result.ok) {
         const sharedNote =
           result.skippedSharedPaths.length > 0

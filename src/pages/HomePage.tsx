@@ -10,14 +10,18 @@ import {
   MonitorSmartphone,
   MousePointerClick,
   Search,
+  Sparkles,
+  Star,
   Wallet,
 } from 'lucide-react';
 import { useCategories } from '../components/CategoriesContext';
+import { useHomepage } from '../components/HomepageContext';
 import { ItemCard } from '../components/ItemCard';
 import { SafeImage } from '../components/SafeImage';
 import { buildWhatsAppUrl } from '../data/seed';
 import { t } from '../i18n';
-import { Language, ListingItem, RouteView } from '../types';
+import { HomepageSectionRecord, Language, ListingItem, RouteView } from '../types';
+import { resolveSectionProducts } from '../utils/homepageSections';
 
 interface HomePageProps {
   items: ListingItem[];
@@ -28,6 +32,7 @@ interface HomePageProps {
 }
 
 const POPULAR_QUERIES = ['car', 'iphone', 'laptop under 20000', 'bike'];
+const INITIAL_EXPLORE_COUNT = 12;
 
 export const HomePage = memo(function HomePage({
   items,
@@ -37,13 +42,15 @@ export const HomePage = memo(function HomePage({
   lang,
 }: HomePageProps) {
   const [query, setQuery] = useState('');
+  const [exploreLimit, setExploreLimit] = useState(INITIAL_EXPLORE_COUNT);
   const { categories: dynamicCategories } = useCategories();
+  const { sections } = useHomepage();
   const dict = t(lang);
 
   const countByCategory = useMemo(() => {
     const map = new Map<string, number>();
     for (let i = 0; i < items.length; i++) {
-      if (!items[i].sold) {
+      if (!items[i].sold && items[i].status !== 'sold') {
         const key = items[i].category.trim().toLowerCase();
         map.set(key, (map.get(key) || 0) + 1);
       }
@@ -51,17 +58,66 @@ export const HomePage = memo(function HomePage({
     return map;
   }, [items]);
 
-  const { elecCount, vehCount, freshItems } = useMemo(() => {
+  const { elecCount, vehCount, availableItems } = useMemo(() => {
     let e = 0;
     let v = 0;
+    const avail: ListingItem[] = [];
     for (let i = 0; i < items.length; i++) {
-      if (!items[i].sold) {
-        if (items[i].market === 'electronics') e++;
-        else if (items[i].market === 'vehicles') v++;
+      const it = items[i];
+      if (!it.sold && it.status !== 'sold') {
+        avail.push(it);
+        if (it.market === 'electronics') e++;
+        else if (it.market === 'vehicles') v++;
       }
     }
-    return { elecCount: e, vehCount: v, freshItems: items.slice(0, 4) };
+    return { elecCount: e, vehCount: v, availableItems: avail };
   }, [items]);
+
+  const renderedSections = useMemo<
+    Array<{ section: HomepageSectionRecord; products: ListingItem[] }>
+  >(() => {
+    const out: Array<{ section: HomepageSectionRecord; products: ListingItem[] }> = [];
+    const featuredIdsUsed = new Set<string>();
+
+    for (const section of sections) {
+      if (!section.isActive) continue;
+
+      if (section.sectionType === 'featured') {
+        const resolved = resolveSectionProducts(section, items, {
+          useFallbackWhenEmpty: true,
+          fallbackMax: 8,
+        });
+        for (const p of resolved.products) featuredIdsUsed.add(p.id);
+        if (resolved.products.length > 0) {
+          out.push({ section, products: resolved.products });
+        }
+        continue;
+      }
+
+      if (section.sectionType === 'top_picks') {
+        const resolved = resolveSectionProducts(section, items, {
+          useFallbackWhenEmpty: true,
+          fallbackMax: 6,
+          excludeIdsForFallback: featuredIdsUsed,
+        });
+        if (resolved.products.length > 0) {
+          out.push({ section, products: resolved.products });
+        }
+        continue;
+      }
+
+      const resolved = resolveSectionProducts(section, items);
+      if (resolved.products.length > 0) {
+        out.push({ section, products: resolved.products });
+      }
+    }
+    return out;
+  }, [sections, items]);
+
+  const shownExploreItems = useMemo(
+    () => availableItems.slice(0, exploreLimit),
+    [availableItems, exploreLimit]
+  );
 
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
 
@@ -280,35 +336,100 @@ export const HomePage = memo(function HomePage({
         </section>
       )}
 
-      {/* Fresh Arrivals */}
-      <section className="nr-container nr-safe-x pb-6 sm:pb-8">
-        <div className="flex items-center justify-between gap-3 mb-3.5 sm:mb-4">
-          <h2 className="font-headline nr-section-title font-bold text-light-on-surface dark:text-dark-on-surface min-w-0 break-words">
-            {dict.freshTitle}
-          </h2>
-          <button
-            type="button"
-            onClick={() => navigate({ page: 'search' })}
-            className="min-h-[36px] text-[13px] font-semibold text-light-primary dark:text-dark-primary inline-flex items-center gap-0.5 hover:underline cursor-pointer whitespace-nowrap shrink-0 nr-btn-press"
-          >
-            <span>{dict.viewAll}</span>
-            <ChevronRight className="w-[18px] h-[18px]" />
-          </button>
-        </div>
-        <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 items-stretch">
-          {freshItems.map((item, idx) => (
-            <ItemCard
-              key={item.id}
-              item={item}
-              isSaved={savedSet.has(item.id)}
-              onToggleSave={onToggleSave}
-              onOpenItem={handleOpenItem}
-              lang={lang}
-              priority={idx < 2}
-            />
-          ))}
-        </div>
-      </section>
+      {/* Dynamic Homepage Sections (Featured, Fresh Arrivals, Top Picks, Custom Sections) */}
+      {renderedSections.map(({ section, products }, sectionIdx) => {
+        const isFeatured = section.sectionType === 'featured';
+        const isFresh = section.sectionType === 'fresh_arrivals';
+        const title = isFresh ? dict.freshTitle : section.name;
+
+        return (
+          <section key={section.id} className="nr-container nr-safe-x pb-6 sm:pb-8">
+            <div className="flex items-center justify-between gap-3 mb-3.5 sm:mb-4">
+              <div className="flex items-center gap-2.5 min-w-0">
+                {section.imageUrl ? (
+                  <div className="w-9 h-9 rounded-[10px] bg-pure-white border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden shrink-0">
+                    <SafeImage
+                      src={section.imageUrl}
+                      alt={title}
+                      category="section"
+                      compact={true}
+                      showRetryButton={false}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                ) : isFeatured ? (
+                  <Star className="w-5 h-5 text-brand-orange fill-brand-orange shrink-0" />
+                ) : isFresh ? (
+                  <Sparkles className="w-5 h-5 text-brand-orange shrink-0" />
+                ) : null}
+                <h2 className="font-headline nr-section-title font-bold text-light-on-surface dark:text-dark-on-surface min-w-0 break-words">
+                  {title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate({ page: 'search' })}
+                className="min-h-[36px] text-[13px] font-semibold text-light-primary dark:text-dark-primary inline-flex items-center gap-0.5 hover:underline cursor-pointer whitespace-nowrap shrink-0 nr-btn-press"
+              >
+                <span>{dict.viewAll}</span>
+                <ChevronRight className="w-[18px] h-[18px]" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 items-stretch">
+              {products.map((item, idx) => (
+                <ItemCard
+                  key={`${section.id}-${item.id}`}
+                  item={item}
+                  isSaved={savedSet.has(item.id)}
+                  onToggleSave={onToggleSave}
+                  onOpenItem={handleOpenItem}
+                  lang={lang}
+                  priority={sectionIdx === 0 && idx < 2}
+                />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+
+      {/* Explore All Products */}
+      {availableItems.length > 0 && (
+        <section className="nr-container nr-safe-x pb-6 sm:pb-8">
+          <div className="flex items-center justify-between gap-3 mb-3.5 sm:mb-4">
+            <h2 className="font-headline nr-section-title font-bold text-light-on-surface dark:text-dark-on-surface min-w-0 break-words">
+              {lang === 'hi' ? 'सभी उपलब्ध सामान देखें' : 'Explore All Products'}
+            </h2>
+            <span className="text-[13px] font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums shrink-0">
+              {availableItems.length} {dict.available}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 items-stretch">
+            {shownExploreItems.map((item) => (
+              <ItemCard
+                key={`explore-${item.id}`}
+                item={item}
+                isSaved={savedSet.has(item.id)}
+                onToggleSave={onToggleSave}
+                onOpenItem={handleOpenItem}
+                lang={lang}
+              />
+            ))}
+          </div>
+          {availableItems.length > exploreLimit && (
+            <div className="mt-4 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setExploreLimit((prev) => prev + 12)}
+                className="min-h-[44px] px-6 rounded-[10px] bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-[14px] font-semibold text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container nr-btn-press cursor-pointer"
+              >
+                {lang === 'hi'
+                  ? `और सामान देखें (${availableItems.length - exploreLimit} बाकी)`
+                  : `Show more products (${availableItems.length - exploreLimit} more)`}
+              </button>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* 3-Step How It Works */}
       <section className="nr-cv-auto bg-light-surface-container dark:bg-dark-surface-container-low py-6 sm:py-8 border-y border-light-outline-variant dark:border-dark-outline-variant">

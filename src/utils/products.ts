@@ -129,6 +129,12 @@ export function normalizeListingItemFromDoc(id: string, data: Record<string, unk
   const sold =
     rawStatus === 'sold' ? true : rawStatus === 'available' ? false : Boolean(data.sold);
   const status: ProductStatus = sold ? 'sold' : 'available';
+  const createdAtMs =
+    data.createdAt instanceof Timestamp
+      ? data.createdAt.toMillis()
+      : typeof data.createdAt === 'string'
+      ? Date.parse(data.createdAt) || undefined
+      : undefined;
 
   return {
     id,
@@ -148,6 +154,7 @@ export function normalizeListingItemFromDoc(id: string, data: Record<string, unk
     problems: clampString(data.problems, 300) || undefined,
     reason: clampString(data.reason, 300) || undefined,
     specs: sanitizeSpecs(data.specs),
+    createdAtMs,
   };
 }
 

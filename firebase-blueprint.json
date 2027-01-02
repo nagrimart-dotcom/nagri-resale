@@ -328,6 +328,77 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "HomepageSection": {
+      "title": "HomepageSection",
+      "description": "Dynamic marketplace homepage section referencing existing product IDs, writable only by verified Super Admins.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "sectionType": {
+          "type": "string",
+          "enum": ["featured", "fresh_arrivals", "top_picks", "custom"]
+        },
+        "displayOrder": {
+          "type": "integer"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "displayMode": {
+          "type": "string",
+          "enum": ["auto", "manual"]
+        },
+        "productIds": {
+          "type": "array",
+          "description": "Ordered list of referenced product document IDs (max 50)."
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "sectionType",
+        "displayOrder",
+        "isActive",
+        "displayMode",
+        "productIds",
+        "imageUrl",
+        "createdBy",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -354,6 +425,10 @@
     "/deletion_jobs/{jobId}": {
       "schema": { "$ref": "DeletionJob" },
       "description": "Admin-only workflow log for GitHub repository image deletions and retries."
+    },
+    "/homepage_sections/{sectionId}": {
+      "schema": { "$ref": "HomepageSection" },
+      "description": "Publicly readable dynamic homepage sections referencing product IDs; writable only by verified Super Admins."
     }
   }
 }
