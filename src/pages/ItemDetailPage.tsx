@@ -1,6 +1,11 @@
-import { FormEvent, memo, useEffect, useMemo, useState } from 'react';
+import { FormEvent, memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, Heart, Loader2, MessageCircle, ShieldCheck, Trash2 } from 'lucide-react';
 import { useAuth } from '../components/AuthContext';
+import {
+  InlineEditPencil,
+  InlineFieldConfig,
+  InlineFieldEditorForm,
+} from '../components/InlineProductEditor';
 import { PhotoCarousel } from '../components/PhotoCarousel';
 import { useProducts } from '../components/ProductsContext';
 import { QuickChat } from '../components/QuickChat';
@@ -8,6 +13,45 @@ import { SafeImage } from '../components/SafeImage';
 import { buildWhatsAppUrl, formatINR } from '../data/seed';
 import { t } from '../i18n';
 import { Language, ListingItem } from '../types';
+import { ProductFieldPatch } from '../utils/products';
+
+const CONDITION_OPTIONS = [
+  { value: 'Like New', label: 'Like New' },
+  { value: 'Excellent', label: 'Excellent' },
+  { value: 'Good', label: 'Good' },
+  { value: 'Fair', label: 'Fair' },
+  { value: 'Used', label: 'Used' },
+  { value: 'Second Hand', label: 'Second Hand' },
+];
+
+const FUEL_OPTIONS = [
+  { value: 'Petrol', label: 'Petrol' },
+  { value: 'Diesel', label: 'Diesel' },
+  { value: 'CNG', label: 'CNG' },
+  { value: 'Electric', label: 'Electric' },
+  { value: 'Hybrid', label: 'Hybrid' },
+  { value: 'LPG', label: 'LPG' },
+  { value: 'Manual', label: 'Manual' },
+];
+
+const OWNER_OPTIONS = [
+  { value: '1st Owner', label: '1st Owner' },
+  { value: '2nd Owner', label: '2nd Owner' },
+  { value: '3rd Owner', label: '3rd Owner' },
+  { value: '4th+ Owner', label: '4th+ Owner' },
+  { value: 'Unregistered', label: 'Unregistered' },
+];
+
+const STATUS_OPTIONS = [
+  { value: 'available', label: 'Available' },
+  { value: 'sold', label: 'SOLD' },
+];
+
+interface DetailRowConfig {
+  label: string;
+  displayValue: string | number;
+  editConfig: InlineFieldConfig;
+}
 
 interface ItemDetailPageProps {
   item: ListingItem;
@@ -25,9 +69,11 @@ export const ItemDetailPage = memo(function ItemDetailPage({
   const [offerValue, setOfferValue] = useState('');
   const [preparedOffer, setPreparedOffer] = useState<{ amount: number; url: string } | null>(null);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const [editingFieldKey, setEditingFieldKey] = useState<string | null>(null);
+  const [savingField, setSavingField] = useState(false);
   const dict = t(lang);
   const { user, isAdmin, adminChecking } = useAuth();
-  const { toggleSold, requestDeleteProduct, pendingToggleIds } = useProducts();
+  const { toggleSold, updateProductFields, requestDeleteProduct, pendingToggleIds } = useProducts();
 
   const canManage = Boolean(user && isAdmin && !adminChecking);
   const isToggling = pendingToggleIds.has(item.id);
@@ -43,7 +89,16 @@ export const ItemDetailPage = memo(function ItemDetailPage({
     setActiveImageIdx(0);
     setOfferValue('');
     setPreparedOffer(null);
+    setEditingFieldKey(null);
+    setSavingField(false);
   }, [item.id]);
+
+  // Close inline editor automatically if admin logs out or loses permission
+  useEffect(() => {
+    if (!canManage && editingFieldKey !== null) {
+      setEditingFieldKey(null);
+    }
+  }, [canManage, editingFieldKey]);
 
   // Clear prepared offer if the item switches to SOLD in real time
   useEffect(() => {
@@ -52,31 +107,269 @@ export const ItemDetailPage = memo(function ItemDetailPage({
     }
   }, [item.sold, preparedOffer]);
 
-  const rows = useMemo<Array<[string, string | number]>>(() => {
+  const handleSaveInlineField = useCallback(
+    async (patch: ProductFieldPatch, label: string): Promise<string | null> => {
+      if (!canManage) {
+        return 'Only verified Super Admins can edit product details.';
+      }
+      setSavingField(true);
+      try {
+        const result = await updateProductFields(item, patch, label);
+        if (result.ok) {
+          setEditingFieldKey(null);
+          return null;
+        }
+        return result.error;
+      } finally {
+        setSavingField(false);
+      }
+    },
+    [canManage, item, updateProductFields]
+  );
+
+  const nameEditConfig = useMemo<InlineFieldConfig>(
+    () => ({
+      key: 'name',
+      label: 'Product Name',
+      kind: 'text',
+      initialValue: item.name,
+      maxLength: 160,
+      required: true,
+      placeholder: 'Enter product name',
+      buildPatch: (val) => ({ name: val }),
+    }),
+    [item.name]
+  );
+
+  const priceEditConfig = useMemo<InlineFieldConfig>(
+    () => ({
+      key: 'price',
+      label: 'Price',
+      kind: 'price',
+      initialValue: String(item.price),
+      placeholder: 'Enter price in ₹ (0 for Price on Request)',
+      buildPatch: (val) => ({ price: Number(val) }),
+    }),
+    [item.price]
+  );
+
+  const checkedNoteEditConfig = useMemo<InlineFieldConfig>(
+    () => ({
+      key: 'checkedNote',
+      label: 'Checked Note',
+      kind: 'textarea',
+      initialValue: item.checkedNote || '',
+      maxLength: 300,
+      placeholder: 'Inspected by Nagri Resale team',
+      buildPatch: (val) => ({ checkedNote: val }),
+    }),
+    [item.checkedNote]
+  );
+
+  const rows = useMemo<DetailRowConfig[]>(() => {
     const specs = item.specs || {};
-    const list: Array<[string, string | number]> = [
-      ['Status', item.sold ? 'SOLD' : 'Available'],
-      ['Brand', item.brand],
-      ['Year', item.year],
-      ['Condition', item.condition],
-      ['Known Problems', item.problems || 'None'],
-      ['Why Selling', item.reason || 'Upgrading'],
+    const list: DetailRowConfig[] = [
+      {
+        label: 'Status',
+        displayValue: item.sold ? 'SOLD' : 'Available',
+        editConfig: {
+          key: 'status',
+          label: 'Status',
+          kind: 'select',
+          initialValue: item.sold ? 'sold' : 'available',
+          options: STATUS_OPTIONS,
+          buildPatch: (val) => ({ sold: val === 'sold', status: val === 'sold' ? 'sold' : 'available' }),
+        },
+      },
+      {
+        label: 'Brand',
+        displayValue: item.brand,
+        editConfig: {
+          key: 'brand',
+          label: 'Brand',
+          kind: 'text',
+          initialValue: item.brand,
+          maxLength: 100,
+          required: true,
+          buildPatch: (val) => ({ brand: val }),
+        },
+      },
+      {
+        label: 'Year',
+        displayValue: item.year,
+        editConfig: {
+          key: 'year',
+          label: 'Year',
+          kind: 'year',
+          initialValue: String(item.year),
+          buildPatch: (val) => ({ year: Number(val) }),
+        },
+      },
+      {
+        label: 'Condition',
+        displayValue: item.condition,
+        editConfig: {
+          key: 'condition',
+          label: 'Condition',
+          kind: 'select',
+          initialValue: item.condition,
+          options: CONDITION_OPTIONS,
+          allowCustom: true,
+          maxLength: 80,
+          required: true,
+          buildPatch: (val) => ({ condition: val }),
+        },
+      },
+      {
+        label: 'Known Problems',
+        displayValue: item.problems || 'None',
+        editConfig: {
+          key: 'problems',
+          label: 'Known Problems',
+          kind: 'textarea',
+          initialValue: item.problems || '',
+          maxLength: 300,
+          placeholder: 'e.g. None, minor scratch, Ask on WhatsApp',
+          buildPatch: (val) => ({ problems: val }),
+        },
+      },
+      {
+        label: 'Why Selling',
+        displayValue: item.reason || 'Upgrading',
+        editConfig: {
+          key: 'reason',
+          label: 'Why Selling',
+          kind: 'textarea',
+          initialValue: item.reason || '',
+          maxLength: 300,
+          placeholder: 'e.g. Upgrading, Available for sale',
+          buildPatch: (val) => ({ reason: val }),
+        },
+      },
     ];
 
     if (item.market === 'electronics') {
       list.push(
-        ['Model', specs.model || item.name],
-        ['Storage / RAM', specs.storageRam || 'Not specified'],
-        ['Battery Health', specs.battery || 'Not specified'],
-        ['Warranty', specs.warranty || 'No'],
-        ['Box & Bill', specs.boxBill || 'Ask on WhatsApp']
+        {
+          label: 'Model',
+          displayValue: specs.model || item.name,
+          editConfig: {
+            key: 'specs.model',
+            label: 'Model',
+            kind: 'text',
+            initialValue: specs.model || item.name,
+            maxLength: 160,
+            buildPatch: (val) => ({ specs: { model: val } }),
+          },
+        },
+        {
+          label: 'Storage / RAM',
+          displayValue: specs.storageRam || 'Not specified',
+          editConfig: {
+            key: 'specs.storageRam',
+            label: 'Storage / RAM',
+            kind: 'text',
+            initialValue: specs.storageRam || '',
+            maxLength: 160,
+            placeholder: 'e.g. 8GB / 128GB',
+            buildPatch: (val) => ({ specs: { storageRam: val } }),
+          },
+        },
+        {
+          label: 'Battery Health',
+          displayValue: specs.battery || 'Not specified',
+          editConfig: {
+            key: 'specs.battery',
+            label: 'Battery Health',
+            kind: 'text',
+            initialValue: specs.battery || '',
+            maxLength: 160,
+            placeholder: 'e.g. 89%',
+            buildPatch: (val) => ({ specs: { battery: val } }),
+          },
+        },
+        {
+          label: 'Warranty',
+          displayValue: specs.warranty || 'No',
+          editConfig: {
+            key: 'specs.warranty',
+            label: 'Warranty',
+            kind: 'text',
+            initialValue: specs.warranty || '',
+            maxLength: 160,
+            placeholder: 'e.g. 6 months left / No',
+            buildPatch: (val) => ({ specs: { warranty: val } }),
+          },
+        },
+        {
+          label: 'Box & Bill',
+          displayValue: specs.boxBill || 'Ask on WhatsApp',
+          editConfig: {
+            key: 'specs.boxBill',
+            label: 'Box & Bill',
+            kind: 'text',
+            initialValue: specs.boxBill || '',
+            maxLength: 160,
+            placeholder: 'e.g. Original Box & Bill',
+            buildPatch: (val) => ({ specs: { boxBill: val } }),
+          },
+        }
       );
     } else {
       list.push(
-        ['KM Driven', specs.km || 'Verified'],
-        ['Owners', specs.owners || '1st Owner'],
-        ['Fuel', specs.fuel || 'Petrol'],
-        ['RC & Insurance', specs.rcInsurance || 'Valid RC']
+        {
+          label: 'KM Driven',
+          displayValue: specs.km || 'Verified',
+          editConfig: {
+            key: 'specs.km',
+            label: 'KM Driven',
+            kind: 'km',
+            initialValue: specs.km || '',
+            maxLength: 160,
+            buildPatch: (val) => ({ specs: { km: val } }),
+          },
+        },
+        {
+          label: 'Owners',
+          displayValue: specs.owners || '1st Owner',
+          editConfig: {
+            key: 'specs.owners',
+            label: 'Owners',
+            kind: 'select',
+            initialValue: specs.owners || '1st Owner',
+            options: OWNER_OPTIONS,
+            allowCustom: true,
+            maxLength: 160,
+            buildPatch: (val) => ({ specs: { owners: val } }),
+          },
+        },
+        {
+          label: 'Fuel',
+          displayValue: specs.fuel || 'Petrol',
+          editConfig: {
+            key: 'specs.fuel',
+            label: 'Fuel',
+            kind: 'select',
+            initialValue: specs.fuel || 'Petrol',
+            options: FUEL_OPTIONS,
+            allowCustom: true,
+            maxLength: 160,
+            buildPatch: (val) => ({ specs: { fuel: val } }),
+          },
+        },
+        {
+          label: 'RC & Insurance',
+          displayValue: specs.rcInsurance || 'Valid RC',
+          editConfig: {
+            key: 'specs.rcInsurance',
+            label: 'RC & Insurance',
+            kind: 'textarea',
+            initialValue: specs.rcInsurance || '',
+            maxLength: 160,
+            placeholder: 'Registration & insurance details',
+            buildPatch: (val) => ({ specs: { rcInsurance: val } }),
+          },
+        }
       );
     }
     return list;
@@ -167,13 +460,34 @@ export const ItemDetailPage = memo(function ItemDetailPage({
           {item.checked && (
             <div className="rounded-[16px] bg-success-container text-on-success-container p-4 flex items-start gap-3">
               <BadgeCheck className="w-6 h-6 shrink-0 mt-0.5" />
-              <div className="flex flex-col gap-1 min-w-0">
-                <span className="font-headline text-[16px] font-bold">
-                  Checked by Nagri Resale
-                </span>
-                <p className="text-[14px] leading-[20px] break-words">
-                  {item.checkedNote || 'Inspected by Nagri Resale team'}
-                </p>
+              <div className="flex flex-col gap-1 min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-headline text-[16px] font-bold">
+                    Checked by Nagri Resale
+                  </span>
+                  {canManage && editingFieldKey !== 'checkedNote' && (
+                    <InlineEditPencil
+                      label="Checked Note"
+                      subtle
+                      onClick={() => setEditingFieldKey('checkedNote')}
+                    />
+                  )}
+                </div>
+                {canManage && editingFieldKey === 'checkedNote' ? (
+                  <div className="rounded-[12px] bg-light-surface dark:bg-dark-surface p-2.5 text-light-on-surface dark:text-dark-on-surface">
+                    <InlineFieldEditorForm
+                      config={checkedNoteEditConfig}
+                      saving={savingField}
+                      onSave={handleSaveInlineField}
+                      onCancel={() => setEditingFieldKey(null)}
+                      compact
+                    />
+                  </div>
+                ) : (
+                  <p className="text-[14px] leading-[20px] break-words">
+                    {item.checkedNote || 'Inspected by Nagri Resale team'}
+                  </p>
+                )}
               </div>
             </div>
           )}
@@ -183,12 +497,53 @@ export const ItemDetailPage = memo(function ItemDetailPage({
         <div className="lg:col-span-6 flex flex-col gap-4 min-w-0">
           <div className="flex flex-col gap-2">
             <div className="flex flex-col min-[420px]:flex-row min-[420px]:items-start justify-between gap-2 min-[420px]:gap-4">
-              <h1 className="font-headline nr-page-title font-bold text-light-on-surface dark:text-dark-on-surface break-words min-w-0">
-                {item.name}
-              </h1>
-              <span className="self-start shrink-0 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-[12px] bg-brand-orange text-on-brand-orange font-headline text-[20px] sm:text-[22px] leading-[26px] sm:leading-[28px] font-bold tabular-nums whitespace-nowrap">
-                {formatINR(item.price)}
-              </span>
+              {canManage && editingFieldKey === 'name' ? (
+                <div className="w-full min-w-0 flex-1 rounded-[12px] bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-3">
+                  <InlineFieldEditorForm
+                    config={nameEditConfig}
+                    saving={savingField}
+                    onSave={handleSaveInlineField}
+                    onCancel={() => setEditingFieldKey(null)}
+                    compact
+                  />
+                </div>
+              ) : (
+                <div className="flex items-start gap-1.5 min-w-0">
+                  <h1 className="font-headline nr-page-title font-bold text-light-on-surface dark:text-dark-on-surface break-words min-w-0">
+                    {item.name}
+                  </h1>
+                  {canManage && (
+                    <InlineEditPencil
+                      label="Product Name"
+                      onClick={() => setEditingFieldKey('name')}
+                    />
+                  )}
+                </div>
+              )}
+
+              {canManage && editingFieldKey === 'price' ? (
+                <div className="w-full min-[420px]:w-[220px] shrink-0 rounded-[12px] bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-3">
+                  <InlineFieldEditorForm
+                    config={priceEditConfig}
+                    saving={savingField}
+                    onSave={handleSaveInlineField}
+                    onCancel={() => setEditingFieldKey(null)}
+                    compact
+                  />
+                </div>
+              ) : (
+                <div className="self-start shrink-0 flex items-center gap-1">
+                  <span className="px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-[12px] bg-brand-orange text-on-brand-orange font-headline text-[20px] sm:text-[22px] leading-[26px] sm:leading-[28px] font-bold tabular-nums whitespace-nowrap">
+                    {formatINR(item.price)}
+                  </span>
+                  {canManage && (
+                    <InlineEditPencil
+                      label="Price"
+                      onClick={() => setEditingFieldKey('price')}
+                    />
+                  )}
+                </div>
+              )}
             </div>
             <p className="text-[14px] sm:text-[16px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {item.market === 'vehicles' ? 'Vehicles' : 'Electronics'} • {item.category} • Nagri,
@@ -209,9 +564,14 @@ export const ItemDetailPage = memo(function ItemDetailPage({
 
           {canManage && (
             <div className="rounded-[16px] bg-light-surface-container-low dark:bg-dark-surface-container border border-brand-navy/25 dark:border-dark-outline p-3.5 flex flex-col gap-2.5">
-              <div className="flex items-center gap-1.5 text-[12px] font-bold text-brand-navy dark:text-dark-primary uppercase tracking-wide">
-                <ShieldCheck className="w-4 h-4 shrink-0" />
-                <span>Super Admin Controls</span>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-[12px] font-bold text-brand-navy dark:text-dark-primary uppercase tracking-wide">
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  <span>Super Admin Controls</span>
+                </div>
+                <span className="text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Tap pencil icons to edit
+                </span>
               </div>
               <div className="flex flex-col sm:flex-row gap-2">
                 <button
@@ -250,24 +610,53 @@ export const ItemDetailPage = memo(function ItemDetailPage({
               </h2>
             </div>
             <dl className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
-              {rows.map(([label, value]) => (
-                <div key={label} className="px-4 py-3 flex items-start justify-between gap-4">
-                  <dt className="text-[14px] text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
-                    {label}
-                  </dt>
-                  <dd
-                    className={`text-[13px] font-semibold text-right tabular-nums break-words min-w-0 ${
-                      label === 'Status' && item.sold
-                        ? 'text-light-error dark:text-dark-error'
-                        : label === 'Status'
-                        ? 'text-success dark:text-emerald-400'
-                        : 'text-light-on-surface dark:text-dark-on-surface'
+              {rows.map((row) => {
+                const isEditingRow = canManage && editingFieldKey === row.editConfig.key;
+                return (
+                  <div
+                    key={row.label}
+                    className={`px-4 py-3 flex gap-2 ${
+                      isEditingRow
+                        ? 'flex-col bg-light-surface-container-low/60 dark:bg-dark-surface-container/50'
+                        : 'items-center justify-between gap-4'
                     }`}
                   >
-                    {value}
-                  </dd>
-                </div>
-              ))}
+                    <dt className="text-[14px] text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
+                      {row.label}
+                    </dt>
+                    {isEditingRow ? (
+                      <dd className="w-full min-w-0">
+                        <InlineFieldEditorForm
+                          config={row.editConfig}
+                          saving={savingField}
+                          onSave={handleSaveInlineField}
+                          onCancel={() => setEditingFieldKey(null)}
+                        />
+                      </dd>
+                    ) : (
+                      <dd className="flex items-center justify-end gap-1.5 min-w-0">
+                        <span
+                          className={`text-[13px] font-semibold text-right tabular-nums break-words min-w-0 ${
+                            row.label === 'Status' && item.sold
+                              ? 'text-light-error dark:text-dark-error'
+                              : row.label === 'Status'
+                              ? 'text-success dark:text-emerald-400'
+                              : 'text-light-on-surface dark:text-dark-on-surface'
+                          }`}
+                        >
+                          {row.displayValue}
+                        </span>
+                        {canManage && (
+                          <InlineEditPencil
+                            label={row.label}
+                            onClick={() => setEditingFieldKey(row.editConfig.key)}
+                          />
+                        )}
+                      </dd>
+                    )}
+                  </div>
+                );
+              })}
             </dl>
           </div>
 

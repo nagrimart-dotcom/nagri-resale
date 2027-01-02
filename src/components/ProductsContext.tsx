@@ -13,6 +13,7 @@ import { removeProductFromAllHomepageSections } from '../utils/homepageSections'
 import {
   createProductInFirestore,
   permanentlyDeleteProductWorkflow,
+  ProductFieldPatch,
   removeDeletionJob,
   retryDeletionJob,
   setProductSoldInFirestore,
@@ -21,6 +22,7 @@ import {
   subscribeProducts,
   SyncCatalogResult,
   syncSeedProductsToFirestore,
+  updateProductFieldsInFirestore,
   updateProductImagesInFirestore,
 } from '../utils/products';
 import { useAuth } from './AuthContext';
@@ -49,6 +51,11 @@ interface ProductsContextValue {
   notify: (message: string, tone?: 'success' | 'warning' | 'error') => void;
   addProduct: (item: ListingItem) => Promise<{ ok: true } | { ok: false; error: string }>;
   toggleSold: (item: ListingItem) => Promise<{ ok: true; nextSold: boolean } | { ok: false; error: string }>;
+  updateProductFields: (
+    item: ListingItem,
+    patch: ProductFieldPatch,
+    fieldLabel?: string
+  ) => Promise<{ ok: true; item: ListingItem } | { ok: false; error: string }>;
   updateImages: (item: ListingItem, photos: string[]) => Promise<{ ok: true } | { ok: false; error: string }>;
   requestDeleteProduct: (item: ListingItem) => void;
   deleteModalItem: ListingItem | null;
@@ -256,6 +263,45 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
     [user, isAdmin, pendingToggleIds, notify]
   );
 
+  const updateProductFields = useCallback(
+    async (
+      item: ListingItem,
+      patch: ProductFieldPatch,
+      fieldLabel?: string
+    ): Promise<{ ok: true; item: ListingItem } | { ok: false; error: string }> => {
+      if (!user || !isAdmin) {
+        return { ok: false, error: 'Only verified Super Admins can edit product details.' };
+      }
+      try {
+        const updated = await updateProductFieldsInFirestore(item, patch);
+        if (patch.sold === true || patch.status === 'sold') {
+          void removeProductFromAllHomepageSections(item.id);
+        }
+        const labelText = fieldLabel ? `${fieldLabel} updated` : 'Product updated';
+        notify(`${labelText} for "${updated.name}" (live for all visitors).`, 'success');
+        return { ok: true, item: updated };
+      } catch (err) {
+        const rawMsg = err instanceof Error ? err.message : '';
+        let msg = rawMsg;
+        try {
+          const parsed = JSON.parse(rawMsg) as { error?: string };
+          if (parsed && typeof parsed.error === 'string' && parsed.error.trim()) {
+            msg = parsed.error.trim();
+          }
+        } catch {
+          // plain error text
+        }
+        const lower = msg.toLowerCase();
+        const friendly = lower.includes('permission')
+          ? 'Permission denied by Firestore rules. Verified Super Admin access required.'
+          : msg || `Could not save changes for "${item.name}".`;
+        notify(friendly, 'error');
+        return { ok: false, error: friendly };
+      }
+    },
+    [user, isAdmin, notify]
+  );
+
   const updateImages = useCallback(
     async (item: ListingItem, photos: string[]): Promise<{ ok: true } | { ok: false; error: string }> => {
       if (!user || !isAdmin) {
@@ -392,6 +438,7 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
       notify,
       addProduct,
       toggleSold,
+      updateProductFields,
       updateImages,
       requestDeleteProduct,
       deleteModalItem,
@@ -421,6 +468,7 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
       notify,
       addProduct,
       toggleSold,
+      updateProductFields,
       updateImages,
       requestDeleteProduct,
       deleteModalItem,

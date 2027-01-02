@@ -413,6 +413,177 @@ export async function updateProductImagesInFirestore(
   }
 }
 
+export type EditableSpecKey = (typeof ALLOWED_SPEC_KEYS)[number];
+
+export interface ProductFieldPatch {
+  name?: string;
+  brand?: string;
+  year?: number;
+  price?: number;
+  condition?: string;
+  checkedNote?: string;
+  problems?: string;
+  reason?: string;
+  sold?: boolean;
+  status?: ProductStatus;
+  specs?: Partial<Record<EditableSpecKey, string>>;
+}
+
+function buildValidatedUpdatePatch(
+  item: ListingItem,
+  patch: ProductFieldPatch,
+  uid: string
+): { updateFields: Record<string, unknown>; nextItem: ListingItem } {
+  const updateFields: Record<string, unknown> = {
+    updatedBy: uid,
+    updatedAt: serverTimestamp(),
+  };
+  const nextItem: ListingItem = {
+    ...item,
+    specs: { ...(item.specs || {}) },
+  };
+
+  if (patch.name !== undefined) {
+    const clean = patch.name.trim();
+    if (!clean) throw new Error('Product name cannot be empty.');
+    if (clean.length > 160) throw new Error('Product name must be 160 characters or less.');
+    updateFields.name = clean;
+    nextItem.name = clean;
+  }
+
+  if (patch.brand !== undefined) {
+    const clean = patch.brand.trim();
+    if (!clean) throw new Error('Brand cannot be empty.');
+    if (clean.length > 100) throw new Error('Brand must be 100 characters or less.');
+    updateFields.brand = clean;
+    nextItem.brand = clean;
+  }
+
+  if (patch.year !== undefined) {
+    const parsed = Number(patch.year);
+    if (!Number.isInteger(parsed) || parsed < 1950 || parsed > 2100) {
+      throw new Error('Year must be a whole number between 1950 and 2100.');
+    }
+    updateFields.year = parsed;
+    nextItem.year = parsed;
+  }
+
+  if (patch.price !== undefined) {
+    const parsed = Number(patch.price);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100000000) {
+      throw new Error('Price must be between 0 and 10,00,00,000.');
+    }
+    updateFields.price = parsed;
+    nextItem.price = parsed;
+  }
+
+  if (patch.condition !== undefined) {
+    const clean = patch.condition.trim();
+    if (!clean) throw new Error('Condition cannot be empty.');
+    if (clean.length > 80) throw new Error('Condition must be 80 characters or less.');
+    updateFields.condition = clean;
+    nextItem.condition = clean;
+  }
+
+  if (patch.checkedNote !== undefined) {
+    const clean = patch.checkedNote.trim();
+    if (clean.length > 300) throw new Error('Checked note must be 300 characters or less.');
+    updateFields.checkedNote = clean;
+    nextItem.checkedNote = clean || undefined;
+  }
+
+  if (patch.problems !== undefined) {
+    const clean = patch.problems.trim();
+    if (clean.length > 300) throw new Error('Known problems must be 300 characters or less.');
+    updateFields.problems = clean;
+    nextItem.problems = clean || undefined;
+  }
+
+  if (patch.reason !== undefined) {
+    const clean = patch.reason.trim();
+    if (clean.length > 300) throw new Error('Why selling must be 300 characters or less.');
+    updateFields.reason = clean;
+    nextItem.reason = clean || undefined;
+  }
+
+  if (patch.sold !== undefined || patch.status !== undefined) {
+    const nextSold =
+      patch.status !== undefined ? patch.status === 'sold' : Boolean(patch.sold);
+    const nextStatus: ProductStatus = nextSold ? 'sold' : 'available';
+    updateFields.sold = nextSold;
+    updateFields.status = nextStatus;
+    nextItem.sold = nextSold;
+    nextItem.status = nextStatus;
+  }
+
+  if (patch.specs !== undefined) {
+    const mergedSpecs: Record<string, string> = sanitizeSpecs(item.specs);
+    for (const key of ALLOWED_SPEC_KEYS) {
+      if (Object.prototype.hasOwnProperty.call(patch.specs, key)) {
+        const raw = patch.specs[key];
+        const clean = typeof raw === 'string' ? raw.trim() : '';
+        if (clean.length > 160) {
+          throw new Error(`Specification "${key}" must be 160 characters or less.`);
+        }
+        if (clean) {
+          mergedSpecs[key] = clean;
+        } else {
+          delete mergedSpecs[key];
+        }
+      }
+    }
+    updateFields.specs = mergedSpecs;
+    nextItem.specs = mergedSpecs;
+  }
+
+  return { updateFields, nextItem };
+}
+
+export async function updateProductFieldsInFirestore(
+  item: ListingItem,
+  patch: ProductFieldPatch
+): Promise<ListingItem> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Please sign in as Super Admin first.');
+  }
+  if (!isValidDocId(item.id)) {
+    throw new Error('Invalid product ID format.');
+  }
+
+  const { updateFields, nextItem } = buildValidatedUpdatePatch(item, patch, user.uid);
+  const changedKeys = Object.keys(updateFields).filter(
+    (k) => k !== 'updatedBy' && k !== 'updatedAt'
+  );
+  if (changedKeys.length === 0) {
+    return item;
+  }
+
+  const ref = doc(db, PRODUCTS_COLLECTION, item.id);
+  const docPath = `${PRODUCTS_COLLECTION}/${item.id}`;
+
+  try {
+    const snap = await getDocFromServer(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, updateFields);
+    } else {
+      await setDoc(ref, buildFirestoreProductCreatePayload(nextItem, user.uid));
+    }
+
+    const verifySnap = await getDocFromServer(ref);
+    if (!verifySnap.exists()) {
+      throw new Error('Updated product could not be verified on the live database.');
+    }
+    const normalized = normalizeListingItemFromDoc(verifySnap.id, verifySnap.data());
+    if (!normalized) {
+      throw new Error('Updated product data returned an invalid format.');
+    }
+    return normalized;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, docPath);
+  }
+}
+
 export async function syncSeedProductsToFirestore(
   seedItems: ListingItem[],
   deletedIds: Set<string>
